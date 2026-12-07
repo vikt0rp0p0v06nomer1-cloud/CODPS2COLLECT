@@ -1,5 +1,5 @@
 name: Build Call of Duty PS2 Collection
-run-name: PS2 Collection ARM64 build
+run-name: Call of Duty PS2 Collection ARM64 build
 on:
   push:
     branches: [ main ]
