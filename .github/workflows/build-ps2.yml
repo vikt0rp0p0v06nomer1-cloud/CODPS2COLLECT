@@ -1,0 +1,1242 @@
+name: Build Call of Duty PS2 Collection
+run-name: PS2 Collection ARM64 build
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - ".github/workflows/build-ps2.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-ps2:
+    name: Build PS2 emulator app (ARM64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Call of Duty Collection assets
+        uses: actions/checkout@v4
+        with:
+          repository: vikt0rp0p0v06nomer1-cloud/CODPS2COLLECT
+          ref: main
+          path: ports-assets
+      - name: Checkout Ametrine PS2 frontend
+        uses: actions/checkout@v4
+        with:
+          repository: kiraponz/Ametrine
+          ref: main
+          submodules: recursive
+          path: ps2-source
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.gradle/caches/build-cache-1
+            ps2-source/app/build
+            ps2-source/external/armsx2/build
+            ps2-source/external/armsx2/platforms/android/app/.cxx
+          key: ${{ runner.os }}-cod-ps2-build-${{ hashFiles('ps2-source/gradle/libs.versions.toml', 'ps2-source/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-cod-ps2-build-
+            ${{ runner.os }}-cod-ps2-
+      - name: Install Android SDK, NDK and CMake
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865" "cmake;3.31.6"
+      - name: Prepare native ARM64 PS2 core
+        working-directory: ps2-source
+        run: |
+          chmod +x gradlew scripts/setup-armsx2.sh
+          ./scripts/setup-armsx2.sh
+      - name: Install optional Call of Duty intro video
+        run: |
+          mkdir -p ps2-source/app/src/main/assets
+          if [ -f ports-assets/assets/cod-ps2/intro.mp4 ]; then
+            cp ports-assets/assets/cod-ps2/intro.mp4 ps2-source/app/src/main/assets/intro.mp4
+            echo "Call of Duty intro video installed"
+          else
+            echo "No custom intro.mp4 supplied; build will use the built-in launch flow"
+          fi
+      - name: Rebrand as Call of Duty PS2 Collection
+        working-directory: ps2-source
+        run: |
+          set -euo pipefail
+          grep -RIl --exclude-dir=.git 'com.kira3.ametrine' app | xargs -r sed -i 's/com\.kira3\.ametrine/com\.gow\.ps2collection/g'
+          # Keep the emulator-core library namespace intact; only the app namespace is rebranded.
+          grep -RIl --exclude-dir=.git 'com.cod.ps2collection.emucore' app | xargs -r sed -i 's/com\.gow\.ps2collection\.emucore/com\.kira3\.ametrine\.emucore/g'
+          sed -i 's/namespace = "com.kira3.ametrine"/namespace = "com.cod.ps2collection"/; s/applicationId = "com.kira3.ametrine"/applicationId = "com.cod.ps2collection"/; s/compileSdk { version = release(37) }/compileSdk = 36/; s/targetSdk = 37/targetSdk = 36/' app/build.gradle.kts
+          sed -i 's/<string name="app_name">Ametrine<\//<string name="app_name">Call of Duty PS2 Collection<\//' app/src/main/res/values/strings.xml
+      - name: Apply Call of Duty Collection interface
+        working-directory: ps2-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          library = Path("app/src/main/java/com/kira3/ametrine/ui/library/LibraryScreen.kt")
+          s = library.read_text()
+          imports = """import androidx.compose.foundation.background
+          import androidx.compose.foundation.rememberScrollState
+          import androidx.compose.foundation.verticalScroll
+          import androidx.compose.foundation.layout.Column
+          import androidx.compose.foundation.layout.height
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.material3.Button
+          import androidx.compose.material3.Card
+          import androidx.compose.material3.CardDefaults
+          import androidx.compose.material3.LinearProgressIndicator
+          import androidx.compose.material3.OutlinedButton
+          import androidx.compose.ui.graphics.Brush
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.text.font.FontWeight
+          """
+          for line in imports.splitlines():
+              if line and line not in s:
+                  s = s.replace("import androidx.compose.foundation.ExperimentalFoundationApi", line + "\nimport androidx.compose.foundation.ExperimentalFoundationApi", 1)
+          start = s.index("    Scaffold(\n", s.index("private fun LibraryContent("))
+          end = s.index("\n}\n\n@OptIn(ExperimentalFoundationApi::class)\n@Composable\nprivate fun GameRow", start)
+          replacement = """    Scaffold(
+              containerColor = Color(0xFF120D0A),
+              snackbarHost = { SnackbarHost(snackbarHostState) },
+          ) { innerPadding ->
+              Box(
+                  Modifier.fillMaxSize()
+                      .padding(innerPadding)
+                      .background(Brush.verticalGradient(listOf(Color(0xFF100B09), Color(0xFF382219), Color(0xFF130E0B))))
+              ) {
+                  Column(
+                      Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
+                      horizontalAlignment = Alignment.CenterHorizontally,
+                  ) {
+                      Text(
+                          "CALL OF DUTY",
+                          style = MaterialTheme.typography.headlineLarge,
+                          color = Color(0xFFFFD18A),
+                          fontWeight = FontWeight.Black,
+                          textAlign = TextAlign.Center,
+                      )
+                      Text(
+                          "CALL OF DUTY PS2 COLLECTION",
+                          style = MaterialTheme.typography.labelMedium,
+                          color = Color(0xFFD0B99E),
+                          textAlign = TextAlign.Center,
+                      )
+                      Box(
+                          Modifier.fillMaxWidth(0.76f).padding(top = 10.dp, bottom = 14.dp).height(2.dp)
+                              .background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFD7A45B), Color(0xFFFFE0A8), Color(0xFFD7A45B), Color.Transparent)))
+                      )
+
+                      if (state.bios == null) {
+                          Card(
+                              modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                              colors = CardDefaults.cardColors(containerColor = Color(0xFF492D20)),
+                              shape = RoundedCornerShape(10.dp),
+                          ) {
+                              Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                  Text("ТРЕБУЕТСЯ BIOS PLAYSTATION 2", color = Color(0xFFFFD18A), fontWeight = FontWeight.Bold)
+                                  Text("Добавь свой BIOS один раз — приложение сохранит его для следующих запусков.", color = Color(0xFFE8D5BF), textAlign = TextAlign.Center)
+                                  Button(onClick = onOpenBios, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                      Text("УСТАНОВИТЬ BIOS")
+                                  }
+                              }
+                          }
+                      }
+
+                      val games = state.games
+                      when {
+                          games == null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
+                          !state.hasGameFolder || games.isEmpty() -> {
+                              Text(
+                                  if (!state.hasGameFolder) "ВЫБЕРИ ПАПКУ С ИГРАМИ" else "В ПАПКЕ НЕ НАЙДЕНЫ ОБРАЗЫ PS2",
+                                  color = Color(0xFFE9D6C0),
+                                  style = MaterialTheme.typography.titleMedium,
+                                  textAlign = TextAlign.Center,
+                                  modifier = Modifier.padding(vertical = 22.dp),
+                              )
+                              Button(onClick = onPickGameFolder, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                                  Text("УКАЗАТЬ ПАПКУ С ИГРАМИ")
+                              }
+                          }
+                          else -> {
+                              games.forEachIndexed { index, game ->
+                                  Card(
+                                      modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                      colors = CardDefaults.cardColors(containerColor = if (index % 2 == 0) Color(0xFF35231D) else Color(0xFF241713)),
+                                      shape = RoundedCornerShape(12.dp),
+                                  ) {
+                                      Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp)) {
+                                          Text("CALL OF DUTY", color = Color(0xFFFFD18A), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                          Text(game.title.uppercase(), color = Color(0xFFFFE8CC), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                          Text(game.details(), color = Color(0xFFCDB9A4), style = MaterialTheme.typography.bodySmall)
+                                          Button(onClick = { onGameClick(game) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                                              Text("ИГРАТЬ")
+                                          }
+                                      }
+                                  }
+                              }
+                              OutlinedButton(onClick = onPickGameFolder, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                                  Text("ИЗМЕНИТЬ ПАПКУ С ИГРАМИ")
+                              }
+                          }
+                      }
+
+                      Row(
+                          Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
+                          horizontalArrangement = Arrangement.spacedBy(8.dp),
+                      ) {
+                          OutlinedButton(onClick = onOpenSettings, modifier = Modifier.weight(1f)) { Text("ОПЦИИ") }
+                          OutlinedButton(onClick = onOpenBios, modifier = Modifier.weight(1f)) { Text("BIOS") }
+                      }
+                      Text("PLAYSTATION 2 • ARM64", color = Color(0xFFB79A7D), style = MaterialTheme.typography.labelSmall)
+                  }
+              }
+          }"""
+          s = s[:start] + replacement + s[end:]
+          library.write_text(s)
+
+          emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
+          e = emu.read_text()
+          e = e.replace("core.hasActiveVm -> openMenu()", "core.hasActiveVm -> exit()")
+          e = re.sub(r'(?m)^[ \\t]*if \\(menuOpen && current != null\\) \\{\\n[ \\t]*InGameMenu\\([^\\n]+\\)\\n[ \\t]*\\}\\n?', '', e)
+          emu.write_text(e)
+
+          # Seed new installs with the aggressive but compatibility-aware ARM64 preset.
+          # Existing user settings are never overwritten.
+          settings = Path("app/src/main/java/com/kira3/ametrine/data/SettingsRepository.kt")
+          ss = settings.read_text()
+          if "import com.kira3.ametrine.emucore.settings.PerformancePreset" not in ss:
+              ss = ss.replace(
+                  "import com.kira3.ametrine.emucore.settings.EmulatorSettings",
+                  "import com.kira3.ametrine.emucore.settings.EmulatorSettings\nimport com.kira3.ametrine.emucore.settings.PerformancePreset",
+                  1,
+              )
+          old = "SettingsJson.decode(read(globalFile()))"
+          new = """if (globalFile().isFile) {
+                  SettingsJson.decode(read(globalFile()))
+              } else {
+                  val base = PerformancePreset.LowEnd.applyTo(
+                      EmulatorSettings(
+                          controls = EmulatorSettings().controls.copy(
+                              padOpacity = 90,
+                              padIdleSeconds = 0,
+                              stickMode = 0,
+                              padHaptics = true,
+                          )
+                      )
+                  )
+                  base.copy(
+                      cpu = base.cpu.copy(
+                          vuNeonFusions = true,
+                          vuDeferredWrites = false,
+                          vuSkipStallSim = false,
+                          enableFastmem = true,
+                      ),
+                      frameLimit = base.frameLimit.copy(
+                          frameLimitEnable = true,
+                          nominalSpeedPercent = 100,
+                          fpsLimit = 60,
+                      ),
+                      audio = base.audio.copy(
+                          audioTimeStretch = false,
+                          audioBufferMs = 50,
+                          audioOutputLatencyMs = 20,
+                      ),
+                      display = base.display.copy(
+                          vsyncEnable = false,
+                          hwRov = false,
+                          hwAa1 = false,
+                      ),
+                      output = base.output.copy(
+                          renderer = "auto",
+                          upscaleFloat = 1.0f,
+                          hwScaler = 0,
+                          affinityMode = 7,
+                          performanceHint = true,
+                      ),
+                      graphics = base.graphics.copy(
+                          accurateBlendingUnit = 0,
+                          hwMipmap = false,
+                          textureFiltering = 0,
+                          displayBilinear = 0,
+                          texturePreloading = 1,
+                          fxaa = false,
+                          casMode = 0,
+                          upscaler = 0,
+                      ),
+                  )
+              }"""
+          if old not in ss:
+              raise SystemExit("Could not locate SettingsRepository global defaults")
+          ss = ss.replace(old, new, 1)
+          settings.write_text(ss)
+
+          # Keep both physical virtual sticks visible. The right stick is the camera stick;
+          # do not replace it with a chord/gesture or floating touch zone.
+          emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
+          e = emu.read_text()
+          e = e.replace(
+              "floatingSticks = settings?.controls?.stickMode == 1,",
+              "floatingSticks = false,",
+              1,
+          )
+          if "floatingSticks = false," not in e:
+              raise SystemExit("Could not lock visible left/right analog sticks")
+          emu.write_text(e)
+
+          # PSP Collection-inspired dark metallic controls with bronze rims and red press feedback.
+          pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
+          p = pad.read_text()
+          p = p.replace(
+              "private val Fill = Color.White.copy(alpha = 0.16f)\nprivate val FillPressed = Color.White.copy(alpha = 0.45f)\nprivate val Outline = Color.White.copy(alpha = 0.5f)\nprivate val Label = Color.White.copy(alpha = 0.85f)\n\nprivate val TriangleColor = Color(0xFF5FD6C2)\nprivate val CircleColor = Color(0xFFFF7A7A)\nprivate val CrossColor = Color(0xFF8DB8FF)\nprivate val SquareColor = Color(0xFFF59AD8)",
+              """private val Fill = Color(0xCC17191C)
+          private val FillPressed = Color(0xDD762B25)
+          private val Outline = Color(0xFFD0A36B)
+          private val Label = Color(0xFFF0E5D4)
+
+          private val TriangleColor = Color(0xFFE0B66F)
+          private val CircleColor = Color(0xFFD7C7AE)
+          private val CrossColor = Color(0xFFE8E0D3)
+          private val SquareColor = Color(0xFFB96A58)""",
+              1,
+          )
+          button_start = p.find("if (control.round)")
+          label_start = p.find("val label = labels[control.button]", button_start)
+          if button_start >= 0 and label_start > button_start:
+              button_draw = """if (control.round) {
+                  val radius = b.width / 2f
+                  drawCircle(Color(0xFF08090B), radius, b.center)
+                  drawCircle(fill, radius * 0.91f, b.center)
+                  drawCircle(Color(0xFF5B5145), radius * 0.78f, b.center, style = Stroke(width = stroke.width * 0.75f))
+                  drawCircle(if (control.button in pressed) Color(0xFFFF6655) else Outline, radius * 0.94f, b.center, style = Stroke(width = stroke.width * 1.35f))
+                  drawCircle(Color(0x22FFFFFF), radius * 0.58f, b.center - Offset(radius * 0.16f, radius * 0.2f))
+              } else {
+                  val corner = CornerRadius(b.height / 2)
+                  drawRoundRect(Color(0xFF08090B), b.topLeft, b.size, corner)
+                  drawRoundRect(fill, b.topLeft + Offset(1f, 1f), Size(b.width - 2f, b.height - 2f), corner)
+                  drawRoundRect(Outline, b.topLeft, b.size, corner, style = stroke)
+              }
+          """
+              p = p[:button_start] + button_draw + p[label_start:]
+          else:
+              print("Touch button renderer changed upstream; keeping PSP bronze palette fallback")
+
+          stick_pattern = r"""[ ]*drawCircle[(]Fill, control[.]radius, control[.]center[)]
+          [ ]*drawCircle[(]Outline, control[.]radius, control[.]center, style = stroke[)]
+          [ ]*val knob = control[.]center [+] value [*] [(]control[.]radius - knobRadius[)]
+          [ ]*drawCircle[(]if [(]value != Offset[.]Zero[)] FillPressed else Fill, knobRadius, knob[)]
+          [ ]*drawCircle[(]Outline, knobRadius, knob, style = stroke[)]"""
+          stick_replacement = """            drawCircle(Color(0xFF08090B), control.radius, control.center)
+              drawCircle(Color(0xFF292725), control.radius * 0.88f, control.center)
+              drawCircle(Outline, control.radius * 0.96f, control.center, style = stroke)
+              val knob = control.center + value * (control.radius - knobRadius)
+              drawCircle(if (value != Offset.Zero) FillPressed else Color(0xFF343536), knobRadius, knob)
+              drawCircle(if (value != Offset.Zero) Color(0xFFFF6655) else Color(0xFFD0A36B), knobRadius, knob, style = stroke)"""
+          p, stick_count = re.subn(stick_pattern, stick_replacement, p, count=1)
+          if stick_count != 1:
+              print("Analog stick renderer changed upstream; keeping default stick drawing")
+          # Give the camera stick a slightly larger, clearly separate hit target.
+          pad_layout = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPadLayout.kt")
+          pl = pad_layout.read_text()
+          old_right = "add(TouchControl.Stick(PadStick.Right, Offset(w - m - 3.7f * u, stickY), 1.15f * u))"
+          new_right = "add(TouchControl.Stick(PadStick.Right, Offset(w - m - 3.5f * u, stickY), 1.30f * u))"
+          if old_right in pl:
+              pl = pl.replace(old_right, new_right, 1)
+          else:
+              print("Landscape right-stick layout changed upstream; keeping native right analog stick")
+          pad_layout.write_text(pl)
+          # Keep the upstream normalized 360-degree analog vector. Do not
+          # quantize the left stick into four cardinal directions: games need
+          # smooth diagonals and proportional movement like a physical controller.
+          # The native stickValue() clamps only the vector magnitude to the unit circle.
+
+          # Match the PSP Collection's engraved metal button treatment: dark steel face,
+          # layered bronze/silver rings, specular highlight and red pressed-state rim.
+          if "import androidx.compose.ui.graphics.Brush" not in p:
+              p = p.replace("import androidx.compose.ui.graphics.Color", "import androidx.compose.ui.graphics.Color\nimport androidx.compose.ui.graphics.Brush", 1)
+          old_face = """            if (control.round) {
+                  val radius = b.width / 2f
+                  drawCircle(Color(0xFF08090B), radius, b.center)
+                  drawCircle(fill, radius * 0.91f, b.center)
+                  drawCircle(Color(0xFF5B5145), radius * 0.78f, b.center, style = Stroke(width = stroke.width * 0.75f))
+                  drawCircle(if (control.button in pressed) Color(0xFFFF6655) else Outline, radius * 0.94f, b.center, style = Stroke(width = stroke.width * 1.35f))
+                  drawCircle(Color(0x22FFFFFF), radius * 0.58f, b.center - Offset(radius * 0.16f, radius * 0.2f))
+              } else {
+                  val corner = CornerRadius(b.height / 2)
+                  drawRoundRect(Color(0xFF08090B), b.topLeft, b.size, corner)
+                  drawRoundRect(fill, b.topLeft + Offset(1f, 1f), Size(b.width - 2f, b.height - 2f), corner)
+                  drawRoundRect(Outline, b.topLeft, b.size, corner, style = stroke)
+              }
+          """
+          new_face = """            val radius = min(b.width, b.height) / 2f
+              val center = b.center
+              if (control.round) {
+                  drawCircle(Color(0xFF050608), radius, center)
+                  drawCircle(Brush.radialGradient(
+                      listOf(Color(0xFF77736B), Color(0xFF343332), Color(0xFF111214)),
+                      center = center - Offset(radius * 0.22f, radius * 0.28f), radius = radius * 1.25f
+                  ), radius * 0.92f, center)
+                  drawCircle(Color(0xFF0B0C0E), radius * 0.79f, center, style = Stroke(width = stroke.width * 1.5f))
+                  drawCircle(Color(0xFFD0A36B), radius * 0.94f, center, style = Stroke(width = stroke.width * 1.4f))
+                  drawCircle(Color(0xFF6D5945), radius * 0.73f, center, style = Stroke(width = stroke.width * 0.65f))
+                  drawCircle(Color(0x26FFFFFF), radius * 0.52f, center - Offset(radius * 0.18f, radius * 0.23f))
+                  if (control.button in pressed) {
+                      drawCircle(Color(0x557D1717), radius * 0.84f, center)
+                      drawCircle(Color(0xFFE24B3E), radius * 0.95f, center, style = Stroke(width = stroke.width * 2f))
+                  }
+              } else {
+                  val corner = CornerRadius(b.height * 0.28f)
+                  drawRoundRect(Color(0xFF050608), b.topLeft, b.size, corner)
+                  drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF6A6258), Color(0xFF252424), Color(0xFF101113)), b.top, b.bottom), b.topLeft, b.size, corner)
+                  drawRoundRect(Color(0xFFD0A36B), b.topLeft, b.size, corner, style = Stroke(width = stroke.width * 1.2f))
+                  if (control.button in pressed) drawRoundRect(Color(0xFFE24B3E), b.topLeft, b.size, corner, style = Stroke(width = stroke.width * 2f))
+              }
+          """
+          if old_face in p:
+              p = p.replace(old_face, new_face, 1)
+          else:
+              print("Metal face surface already updated or upstream drawing changed")
+          # Replace colored toy-like glyphs with engraved ivory/bronze PS symbols.
+          p = p.replace("private val TriangleColor = Color(0xFFE0B66F)", "private val TriangleColor = Color(0xFFE8C58E)")
+          p = p.replace("private val CircleColor = Color(0xFFD7C7AE)", "private val CircleColor = Color(0xFFE8E0D3)")
+          p = p.replace("private val CrossColor = Color(0xFFE8E0D3)", "private val CrossColor = Color(0xFFE8E0D3)")
+          p = p.replace("private val SquareColor = Color(0xFFB96A58)", "private val SquareColor = Color(0xFFB96A58)")
+          # Use the same bronze/black material on both fixed analog sticks and their moving caps.
+          p = p.replace(
+              """            drawCircle(Color(0xFF08090B), control.radius, control.center)
+              drawCircle(Color(0xFF292725), control.radius * 0.88f, control.center)
+              drawCircle(Outline, control.radius * 0.96f, control.center, style = stroke)
+              val knob = control.center + value * (control.radius - knobRadius)
+              drawCircle(if (value != Offset.Zero) FillPressed else Color(0xFF343536), knobRadius, knob)
+              drawCircle(if (value != Offset.Zero) Color(0xFFFF6655) else Color(0xFFD0A36B), knobRadius, knob, style = stroke)""",
+              """            drawCircle(Color(0xFF050608), control.radius, control.center)
+              drawCircle(Brush.radialGradient(listOf(Color(0xFF625D55), Color(0xFF252526), Color(0xFF0C0D0F)), center = control.center, radius = control.radius), control.radius * 0.91f, control.center)
+              drawCircle(Color(0xFFD0A36B), control.radius * 0.96f, control.center, style = stroke)
+              drawCircle(Color(0xFF090A0C), control.radius * 0.73f, control.center, style = Stroke(width = stroke.width))
+              val knob = control.center + value * (control.radius - knobRadius)
+              drawCircle(Brush.radialGradient(listOf(Color(0xFF77716A), Color(0xFF292829), Color(0xFF111214)), center = knob, radius = knobRadius), knobRadius, knob)
+              drawCircle(if (value != Offset.Zero) Color(0xFFE24B3E) else Color(0xFFD0A36B), knobRadius, knob, style = stroke)""",
+              1,
+          )
+          pad.write_text(p)
+
+          # Full-bleed display: stretch the PS2 output to the entire landscape viewport,
+          # ignore cutout/system insets, and keep the touch layer aligned to that viewport.
+          settings = Path("app/src/main/java/com/kira3/ametrine/data/SettingsRepository.kt")
+          ss = settings.read_text()
+          ss = ss.replace("hwScaler = 0,\n                          affinityMode", "hwScaler = 0,\n                          aspectRatio = 0,\n                          affinityMode", 1)
+          ss = ss.replace("audioBufferMs = 50,\n                          audioOutputLatencyMs = 20,", "audioBufferMs = 70,\n                          audioOutputLatencyMs = 30,", 1)
+          settings.write_text(ss)
+          emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
+          e = emu.read_text()
+          e = e.replace("gameAspect = settings?.output?.let { gameAspectOf(it.aspectRatio, it.customAspectRatio) },", "gameAspect = null,", 1)
+          # Hide Android bars and draw edge-to-edge even on recent Android versions.
+          anchor = "    override fun onCreate(savedInstanceState: Bundle?) {"
+          if anchor in e and "WindowCompat.setDecorFitsSystemWindows(window, false)" not in e:
+              e = e.replace(anchor, anchor + """
+                  requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                  WindowCompat.setDecorFitsSystemWindows(window, false)
+                  WindowInsetsControllerCompat(window, window.decorView).apply {
+                      hide(WindowInsetsCompat.Type.systemBars())
+                      systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                  }
+                  window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+              """, 1)
+          emu.write_text(e)
+
+          # Present only player-facing settings groups, with Call of Duty naming.
+          screen = Path("app/src/main/java/com/kira3/ametrine/ui/settings/SettingsScreen.kt")
+          q = screen.read_text()
+          q = q.replace("val categories = SettingsCategory.entries", "val categories = SettingsCategory.entries.filter { it in setOf(SettingsCategory.Graphics, SettingsCategory.Performance, SettingsCategory.Audio, SettingsCategory.Controls) }", 1)
+          q = q.replace("title = { Text(gameTitle ?: stringResource(R.string.settings_title), maxLines = 2) },", "title = { Text(if (gameTitle == null) \"CALL OF DUTY PS2 COLLECTION\" else gameTitle, maxLines = 2, color = Color(0xFFFFD18A)) },", 1)
+          q = q.replace("containerColor = MaterialTheme.colorScheme.surfaceContainer,", "containerColor = Color(0xFF120D0A),", 1)
+          q = q.replace("Text(stringResource(category.title))", """Text(when (category) {
+                              SettingsCategory.Graphics -> "ИЗОБРАЖЕНИЕ"
+                              SettingsCategory.Performance -> "ПРОИЗВОДИТЕЛЬНОСТЬ"
+                              SettingsCategory.Audio -> "ЗВУК"
+                              SettingsCategory.Controls -> "УПРАВЛЕНИЕ"
+                              else -> stringResource(category.title)
+                          }, color = Color(0xFFFFE5C2))""", 1)
+          screen.write_text(q)
+          catalog = Path("app/src/main/java/com/kira3/ametrine/ui/settings/SettingsCatalog.kt")
+          cs = catalog.read_text()
+          cs = cs.replace("fun sections(category: SettingsCategory): List<SettingsSection> = byCategory.getValue(category)", "fun sections(category: SettingsCategory): List<SettingsSection> = byCategory.getValue(category).filterNot { it.advanced }", 1)
+          catalog.write_text(cs)
+          cs = cs.replace(
+              "fun sections(category: SettingsCategory): List<SettingsSection> = byCategory.getValue(category).filterNot { it.advanced }",
+              "fun sections(category: SettingsCategory): List<SettingsSection> = byCategory.getValue(category).filterNot { it.advanced }.let { if (category == SettingsCategory.Controls) it.take(1) else it }",
+              1,
+          )
+          catalog.write_text(cs)
+
+          # Ametrine's dynamic emulator theme is replaced with a fixed Call of Duty palette.
+          theme = Path("app/src/main/java/com/kira3/ametrine/ui/theme/Theme.kt")
+          th = theme.read_text()
+          th = th.replace("import androidx.compose.ui.platform.LocalContext", "import androidx.compose.ui.platform.LocalContext\nimport androidx.compose.ui.graphics.Color", 1)
+          start_theme = th.index("    val colorScheme = when {")
+          end_theme = th.index("\n    MaterialExpressiveTheme(", start_theme)
+          theme_block = """    val colorScheme = darkColorScheme(
+              primary = Color(0xFFFFC477),
+              onPrimary = Color(0xFF24140D),
+              secondary = Color(0xFFA83232),
+              onSecondary = Color(0xFFFFF3E5),
+              tertiary = Color(0xFFD0A36B),
+              background = Color(0xFF09090B),
+              surface = Color(0xFF171312),
+              surfaceVariant = Color(0xFF2A211D),
+              onSurface = Color(0xFFF0E5D4),
+              onSurfaceVariant = Color(0xFFB9A997),
+              outline = Color(0xFF75553A),
+          )"""
+          th = th[:start_theme] + theme_block + th[end_theme:]
+          theme.write_text(th)
+          PY
+      - name: Apply PSP Collection camera-zone controls and menu polish
+        working-directory: ps2-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          # Replace the fixed right analog stick with a gesture zone in its old
+          # lower-right location. A short tap emits Circle; a drag drives PadStick.Right.
+          pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
+          s = pad.read_text()
+          if "class RightZone" not in s:
+              s = s.replace(
+                  "    var areaWidth = 0f\n",
+                  "    var areaWidth = 0f\n    var areaHeight = 0f\n",
+                  1,
+              )
+              s = s.replace(
+                  "        class OnFloatingStick(val stick: PadStick, val origin: Offset, var value: Offset) : Finger\n",
+                  "        class OnFloatingStick(val stick: PadStick, val origin: Offset, var value: Offset) : Finger\n        class RightZone(val origin: Offset, var value: Offset, var moved: Boolean = false) : Finger\n",
+                  1,
+              )
+              s = s.replace(
+                  "                    val hit = hitTest(controls, change.position)\n                    fingers[id] = when (hit) {",
+                  """                    val hit = hitTest(controls, change.position)
+                    // Any unused space on the right half is the camera gesture zone.
+                    // Visible controls keep priority; a tap in free space emits Circle.
+                    if (hit == null && change.position.x >= areaWidth * 0.52f) {
+                        fingers[id] = Finger.RightZone(change.position, Offset.Zero)
+                        change.consume()
+                        continue
+                    }
+                    fingers[id] = when (hit) {""",
+                  1,
+              )
+              s = s.replace(
+                  "                !change.pressed -> {\n                    if (fingers.remove(id) != null) change.consume()\n                }",
+                  """                !change.pressed -> {
+                    val ended = fingers.remove(id)
+                    if (ended is Finger.RightZone && !ended.moved) {
+                        sink.onButton(PadButton.Circle, true)
+                        sink.onButton(PadButton.Circle, false)
+                        onPress()
+                    }
+                    if (ended != null) change.consume()
+                }""",
+                  1,
+              )
+              s = s.replace(
+                  "                        is Finger.OnFloatingStick -> {\n                            val v = (change.position - finger.origin) / floatingRadius()\n                            val distance = v.getDistance()\n                            finger.value = if (distance > 1f) v / distance else v\n                        }",
+                  """                        is Finger.OnFloatingStick -> {
+                            val v = (change.position - finger.origin) / floatingRadius()
+                            val distance = v.getDistance()
+                            finger.value = if (distance > 1f) v / distance else v
+                        }
+                        is Finger.RightZone -> {
+                            val delta = change.position - finger.origin
+                            if (delta.getDistance() > layout!!.unit * 0.16f) finger.moved = true
+                            val v = delta / (layout!!.unit * 1.15f)
+                            val distance = v.getDistance()
+                            finger.value = if (distance > 1f) v / distance else v
+                        }""",
+                  1,
+              )
+              s = s.replace(
+                  "                is Finger.OnStick, is Finger.OnFloatingStick -> Unit",
+                  "                is Finger.OnStick, is Finger.OnFloatingStick, is Finger.RightZone -> Unit",
+                  1,
+              )
+              s = s.replace(
+                  "            val value = floatingFinger?.value ?: fingers.values.firstNotNullOfOrNull {",
+                  """            val cameraFinger = if (stick == PadStick.Right) fingers.values.firstNotNullOfOrNull { it as? Finger.RightZone } else null
+            val value = cameraFinger?.value ?: floatingFinger?.value ?: fingers.values.firstNotNullOfOrNull {""",
+                  1,
+              )
+              s = s.replace(
+                  "            tracker.areaWidth = size.width.toFloat()\n",
+                  "            tracker.areaWidth = size.width.toFloat()\n            tracker.areaHeight = size.height.toFloat()\n",
+                  1,
+              )
+              pad.write_text(s)
+
+          # The right stick is no longer drawn. Its former position remains an invisible
+          # camera/tap zone; the Circle face button is retained for conventional layouts.
+          layout = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPadLayout.kt")
+          ls = layout.read_text()
+          ls = re.sub(
+              r"^\s*add\(TouchControl\.Stick\(PadStick\.Right, Offset\(w - m - 3\.7f \* u, stickY\), 1\.15f \* u\)\)\n",
+              "",
+              ls,
+              flags=re.M,
+          )
+          layout.write_text(ls)
+
+          # Keep the same full-screen landscape behaviour when the game activity resumes.
+          emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
+          e = emu.read_text()
+          if "WindowCompat.setDecorFitsSystemWindows(window, false)" in e:
+              e = e.replace(
+                  "    private fun enterImmersiveMode() {",
+                  "    private fun enterImmersiveMode() {\n        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE",
+                  1,
+              )
+          emu.write_text(e)
+
+          # PSP Collection-style menu hierarchy and language, preserving the game library actions.
+          library = Path("app/src/main/java/com/kira3/ametrine/ui/library/LibraryScreen.kt")
+          q = library.read_text()
+          q = q.replace('"CALL OF DUTY",', '"CALL OF DUTY  /  PSP COLLECTION",', 1)
+          q = q.replace('"CALL OF DUTY PS2 COLLECTION",', '"PLAY THE LEGEND  /  THE GODS WILL FALL",', 1)
+          q = q.replace('"PLAYSTATION 2 • ARM64"', '"CALL OF DUTY PS2 COLLECTION  •  OFFLINE GAME LIBRARY"', 1)
+          q = q.replace('"ОПЦИИ"', '"НАСТРОЙКИ"', 1)
+          library.write_text(q)
+          PY
+      - name: Apply PSP-port controls, controller auto-hide and render optimization
+        working-directory: ps2-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          # A connected physical gamepad hides the complete touch overlay; when disconnected,
+          # the PSP-style touch layout returns automatically.
+          emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
+          e = emu.read_text()
+          e = e.replace("touchPadVisible = true\n        gamepad.onControllerUsed = { touchPadVisible = true }",
+                        "touchPadVisible = !isControllerConnected()\n        gamepad.onControllerUsed = { touchPadVisible = false }", 1)
+          if "touchPadVisible = !isControllerConnected()" not in e or "gamepad.onControllerUsed = { touchPadVisible = false }" not in e:
+              raise SystemExit("Could not restore physical-controller auto-hide")
+          emu.write_text(e)
+
+          # Rebuild the landscape layout around the exact PSP Collection touch-control
+          # coordinates: left stick + D-pad on the left, L/R at the shoulders, four
+          # action buttons on the right, Select/Start along the bottom centre.
+          layout = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPadLayout.kt")
+          q = layout.read_text()
+          start = q.index("private fun landscapeLayout(")
+          end = q.index("\nprivate fun portraitLayout(", start)
+          custom = """private fun landscapeLayout(size: Size, maxUnit: Float): TouchPadLayout {
+              val (w, h) = size
+              val u = min(h / 5.6f, maxUnit)
+              fun at(x: Float, y: Float) = Offset(w * x, h * y)
+              val r = 0.48f * u
+              val dpadR = 0.66f * u
+              val stickR = 0.57f * u
+              val shoulder = 0.43f * u
+              val startSize = Size(1.12f * u, 0.46f * u)
+              return TouchPadLayout(
+                  u,
+                  buildList {
+                      add(TouchControl.Stick(PadStick.Left, at(0.12f, 0.76f), stickR))
+                      add(TouchControl.DPad(at(0.25f, 0.76f), dpadR))
+                      add(round(PadButton.L1, at(0.08f, 0.18f), shoulder))
+                      add(round(PadButton.R1, at(0.92f, 0.18f), shoulder))
+                      add(round(PadButton.Triangle, at(0.87f, 0.58f), r))
+                      add(round(PadButton.Circle, at(0.94f, 0.68f), r))
+                      add(round(PadButton.Cross, at(0.81f, 0.69f), r))
+                      add(round(PadButton.Square, at(0.88f, 0.80f), r))
+                      add(pill(PadButton.Select, at(0.43f, 0.91f) - Offset(startSize.width / 2, startSize.height / 2), startSize))
+                      add(pill(PadButton.Start, at(0.57f, 0.91f) - Offset(startSize.width / 2, startSize.height / 2), startSize))
+                  },
+                  emptyMap(),
+              )
+          }"""
+          q = q[:start] + custom + q[end:]
+          layout.write_text(q)
+
+          # PSP-port action artwork: L1 shield, R1 evade, Triangle/Square fists,
+          # Circle grab hand and Cross jump. Drawn in the Compose overlay itself,
+          # so these are real touch controls rather than a decorative layer.
+          pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
+          p = pad.read_text()
+          p = p.replace("private val Fill = Color.White.copy(alpha = 0.16f)",
+                        "private val Fill = Color(0xB8171A1E)", 1)
+          p = p.replace("private val FillPressed = Color.White.copy(alpha = 0.45f)",
+                        "private val FillPressed = Color(0xD9772925)", 1)
+          p = p.replace("private val Outline = Color.White.copy(alpha = 0.5f)",
+                        "private val Outline = Color(0xFFD0A36B)", 1)
+          p = p.replace("private val Label = Color.White.copy(alpha = 0.85f)",
+                        "private val Label = Color(0xFFF0E5D4)", 1)
+          draw_start = p.index("private fun DrawScope.drawPad(")
+          draw_end = p.index("\nprivate fun DrawScope.drawDPad(", draw_start)
+          draw = """private fun DrawScope.drawPad(
+              layout: TouchPadLayout,
+              tracker: TouchTracker,
+              labels: Map<PadButton, String>,
+              textMeasurer: TextMeasurer,
+          ) {
+              val stroke = Stroke(width = 1.7.dp.toPx())
+              val pressed = tracker.pressed
+              val labelStyle = TextStyle(color = Label, fontSize = (layout.unit * 0.3f).toSp(), fontWeight = FontWeight.Bold)
+              for ((stick, origin) in tracker.floatingOrigins) {
+                  val radius = tracker.floatingRadius()
+                  val value = tracker.sticks[stick] ?: Offset.Zero
+                  val knobRadius = radius * 0.48f
+                  drawCircle(Color(0xFF08090B), radius, origin)
+                  drawCircle(Color(0xFF393633), radius * 0.88f, origin)
+                  drawCircle(Color(0xFFD0A36B), radius * 0.96f, origin, style = stroke)
+                  val knob = origin + value * (radius - knobRadius)
+                  drawCircle(Color(0xFF252526), knobRadius, knob)
+                  drawCircle(if (value != Offset.Zero) Color(0xFFE24B3E) else Color(0xFFD0A36B), knobRadius, knob, style = stroke)
+              }
+              for (control in layout.controls) when (control) {
+                  is TouchControl.Button -> {
+                      val b = control.bounds
+                      val isPressed = control.button in pressed
+                      val fill = if (isPressed) FillPressed else Fill
+                      if (control.round) {
+                          val radius = b.width / 2f
+                          drawCircle(Color(0xFF050608), radius, b.center)
+                          drawCircle(Color(0xFF343332), radius * 0.91f, b.center)
+                          drawCircle(Color(0xFF151619), radius * 0.78f, b.center)
+                          drawCircle(Color(0xFFD0A36B), radius * 0.96f, b.center, style = stroke)
+                          drawCircle(fill, radius * 0.72f, b.center)
+                          if (isPressed) drawCircle(Color(0xFFE24B3E), radius * 0.98f, b.center, style = Stroke(width = 3.dp.toPx()))
+                      } else {
+                          val corner = CornerRadius(b.height / 2)
+                          drawRoundRect(Color(0xFF050608), b.topLeft, b.size, corner)
+                          drawRoundRect(fill, b.topLeft + Offset(1f, 1f), Size(b.width - 2f, b.height - 2f), corner)
+                          drawRoundRect(Color(0xFFD0A36B), b.topLeft, b.size, corner, style = stroke)
+                      }
+                      if (control.button == PadButton.L1 || control.button == PadButton.R1 || control.button == PadButton.Triangle || control.button == PadButton.Circle || control.button == PadButton.Cross || control.button == PadButton.Square) {
+                          drawPspActionSymbol(control.button, b.center, b.width * 0.5f * (if (isPressed) 0.91f else 1f))
+                      } else {
+                          val label = labels[control.button]
+                          if (label != null) {
+                              val text = textMeasurer.measure(label, labelStyle.copy(fontSize = labelStyle.fontSize * control.scale))
+                              drawText(text, topLeft = b.center - Offset(text.size.width / 2f, text.size.height / 2f))
+                          }
+                      }
+                  }
+                  is TouchControl.DPad -> drawDPad(control, pressed, stroke)
+                  is TouchControl.Stick -> {
+                      val value = tracker.sticks[control.stick] ?: Offset.Zero
+                      val knobRadius = control.radius * 0.48f
+                      drawCircle(Color(0xFF050608), control.radius, control.center)
+                      drawCircle(Color(0xFF302E2C), control.radius * 0.90f, control.center)
+                      drawCircle(Color(0xFFD0A36B), control.radius * 0.96f, control.center, style = stroke)
+                      val knob = control.center + value * (control.radius - knobRadius)
+                      drawCircle(Color(0xFF111214), knobRadius, knob)
+                      drawCircle(if (value != Offset.Zero) Color(0xFFE24B3E) else Color(0xFF77716A), knobRadius, knob, style = stroke)
+                  }
+              }
+          }
+
+          private fun DrawScope.drawPspActionSymbol(button: PadButton, center: Offset, size: Float) {
+              val ivory = Color(0xFFE7E3DC)
+              val red = Color(0xFFB32930)
+              val sw = size * 0.20f
+              when (button) {
+                  PadButton.L1 -> {
+                      val shield = Path().apply {
+                          moveTo(center.x, center.y - size)
+                          lineTo(center.x + size * .76f, center.y - size * .62f)
+                          lineTo(center.x + size * .65f, center.y + size * .25f)
+                          quadraticTo(center.x + size * .5f, center.y + size * .78f, center.x, center.y + size)
+                          quadraticTo(center.x - size * .5f, center.y + size * .78f, center.x - size * .65f, center.y + size * .25f)
+                          lineTo(center.x - size * .76f, center.y - size * .62f)
+                          close()
+                      }
+                      drawPath(shield, ivory)
+                      drawLine(red, center + Offset(0f, -size * .65f), center + Offset(0f, size * .65f), sw)
+                  }
+                  PadButton.R1 -> {
+                      drawArc(ivory, 205f, 245f, false, topLeft = center - Offset(size * .75f, size * .75f), size = Size(size * 1.5f, size * 1.5f), style = Stroke(sw))
+                      drawArc(red, 25f, 235f, false, topLeft = center - Offset(size * .42f, size * .42f), size = Size(size * .84f, size * .84f), style = Stroke(sw))
+                      val arrow = Path().apply { moveTo(center.x + size * .45f, center.y - size * .72f); lineTo(center.x + size * .92f, center.y - size * .60f); lineTo(center.x + size * .60f, center.y - size * .30f); close() }
+                      drawPath(arrow, ivory)
+                  }
+                  PadButton.Triangle, PadButton.Square -> {
+                      val fist = Path().apply {
+                          moveTo(center.x - size * .72f, center.y + size * .40f)
+                          lineTo(center.x - size * .68f, center.y - size * .12f)
+                          quadraticTo(center.x - size * .55f, center.y - size * .42f, center.x - size * .36f, center.y - size * .20f)
+                          lineTo(center.x - size * .22f, center.y - size * .72f)
+                          quadraticTo(center.x, center.y - size * .86f, center.x + size * .08f, center.y - size * .28f)
+                          lineTo(center.x + size * .22f, center.y - size * .70f)
+                          quadraticTo(center.x + size * .48f, center.y - size * .78f, center.x + size * .48f, center.y - size * .20f)
+                          lineTo(center.x + size * .70f, center.y - size * .45f)
+                          quadraticTo(center.x + size * .94f, center.y - size * .40f, center.x + size * .82f, center.y + size * .32f)
+                          quadraticTo(center.x + size * .55f, center.y + size * .78f, center.x + size * .10f, center.y + size * .72f)
+                          close()
+                      }
+                      drawPath(fist, ivory)
+                      drawLine(Color(0xFF292729), center + Offset(-size * .42f, size * .25f), center + Offset(size * .42f, size * .25f), sw)
+                      drawLine(red, center + Offset(-size * .86f, -size * .70f), center + Offset(-size * .68f, -size * .50f), sw)
+                  }
+                  PadButton.Circle -> {
+                      val hand = Path().apply {
+                          moveTo(center.x - size * .60f, center.y + size * .30f)
+                          lineTo(center.x - size * .70f, center.y - size * .10f)
+                          quadraticTo(center.x - size * .64f, center.y - size * .40f, center.x - size * .42f, center.y - size * .20f)
+                          lineTo(center.x - size * .28f, center.y - size * .72f)
+                          quadraticTo(center.x - size * .08f, center.y - size * .84f, center.x + size * .02f, center.y - size * .22f)
+                          lineTo(center.x + size * .14f, center.y - size * .76f)
+                          quadraticTo(center.x + size * .42f, center.y - size * .78f, center.x + size * .42f, center.y - size * .18f)
+                          lineTo(center.x + size * .60f, center.y - size * .46f)
+                          quadraticTo(center.x + size * .82f, center.y - size * .42f, center.x + size * .72f, center.y + size * .28f)
+                          quadraticTo(center.x + size * .48f, center.y + size * .72f, center.x, center.y + size * .70f)
+                          close()
+                      }
+                      drawPath(hand, ivory)
+                      drawLine(red, center + Offset(-size * .32f, size * .28f), center + Offset(size * .35f, size * .28f), sw)
+                  }
+                  PadButton.Cross -> {
+                      drawCircle(ivory, size * .20f, center + Offset(0f, -size * .70f))
+                      drawLine(ivory, center + Offset(0f, -size * .48f), center + Offset(size * .05f, size * .12f), sw * 1.5f)
+                      drawLine(ivory, center + Offset(0f, -size * .25f), center + Offset(-size * .52f, -size * .62f), sw * 1.3f)
+                      drawLine(ivory, center + Offset(0f, -size * .25f), center + Offset(size * .55f, -size * .65f), sw * 1.3f)
+                      drawLine(red, center + Offset(size * .05f, size * .12f), center + Offset(-size * .48f, size * .65f), sw)
+                      drawLine(red, center + Offset(size * .05f, size * .12f), center + Offset(size * .60f, size * .52f), sw)
+                  }
+                  else -> Unit
+              }
+          }"""
+          p = p[:draw_start] + draw + p[draw_end:]
+          pad.write_text(p)
+
+          # Reduce the internal render scale on new installs: fewer pixels are shaded by
+          # the PS2 renderer while the fullscreen display still stretches to the phone.
+          settings = Path("app/src/main/java/com/kira3/ametrine/data/SettingsRepository.kt")
+          ss = settings.read_text()
+          ss = ss.replace("upscaleFloat = 1.0f,", "upscaleFloat = 0.75f,", 1)
+          if "upscaleFloat = 0.75f," not in ss:
+              raise SystemExit("Could not set the reduced internal render scale")
+          settings.write_text(ss)
+          PY
+      - name: Add PSP-style game menu, custom in-game settings and camera tap action
+        working-directory: ps2-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          # --- PSP action symbols: triangle = strong fist, square = light fist (distinct art). ---
+          pad = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
+          p = pad.read_text()
+          old = """                  PadButton.Triangle, PadButton.Square -> {
+                      val fist = Path().apply {
+                          moveTo(center.x - size * .72f, center.y + size * .40f)
+                          lineTo(center.x - size * .68f, center.y - size * .12f)
+                          quadraticTo(center.x - size * .55f, center.y - size * .42f, center.x - size * .36f, center.y - size * .20f)
+                          lineTo(center.x - size * .22f, center.y - size * .72f)
+                          quadraticTo(center.x, center.y - size * .86f, center.x + size * .08f, center.y - size * .28f)
+                          lineTo(center.x + size * .22f, center.y - size * .70f)
+                          quadraticTo(center.x + size * .48f, center.y - size * .78f, center.x + size * .48f, center.y - size * .20f)
+                          lineTo(center.x + size * .70f, center.y - size * .45f)
+                          quadraticTo(center.x + size * .94f, center.y - size * .40f, center.x + size * .82f, center.y + size * .32f)
+                          quadraticTo(center.x + size * .55f, center.y + size * .78f, center.x + size * .10f, center.y + size * .72f)
+                          close()
+                      }
+                      drawPath(fist, ivory)
+                      drawLine(Color(0xFF292729), center + Offset(-size * .42f, size * .25f), center + Offset(size * .42f, size * .25f), sw)
+                      drawLine(red, center + Offset(-size * .86f, -size * .70f), center + Offset(-size * .68f, -size * .50f), sw)
+                  }"""
+          new = """                  PadButton.Triangle -> {
+                      // PSP port heavy strike: wider clenched fist with three impact marks.
+                      val k = size / 27f
+                      val fist = Path().apply {
+                          moveTo(center.x-14*k,center.y+8*k); lineTo(center.x-13*k,center.y-3*k)
+                          quadraticTo(center.x-12*k,center.y-7*k,center.x-8*k,center.y-6*k)
+                          lineTo(center.x-7*k,center.y-14*k); quadraticTo(center.x-5*k,center.y-17*k,center.x-2*k,center.y-14*k)
+                          lineTo(center.x,center.y-7*k); lineTo(center.x+2*k,center.y-17*k)
+                          quadraticTo(center.x+5*k,center.y-19*k,center.x+7*k,center.y-15*k)
+                          lineTo(center.x+8*k,center.y-6*k); lineTo(center.x+11*k,center.y-12*k)
+                          quadraticTo(center.x+14*k,center.y-13*k,center.x+15*k,center.y-8*k)
+                          lineTo(center.x+14*k,center.y+5*k); quadraticTo(center.x+11*k,center.y+14*k,center.x+2*k,center.y+15*k)
+                          lineTo(center.x-8*k,center.y+14*k); close()
+                      }
+                      drawPath(fist, ivory)
+                      drawLine(Color(0xFF242326), center+Offset(-8*k,5*k), center+Offset(8*k,5*k), 2.1f*k)
+                      drawLine(red, center+Offset(-17*k,-15*k), center+Offset(-13*k,-11*k), 2.5f*k)
+                      drawLine(red, center+Offset(0f,-22*k), center+Offset(0f,-17*k), 2.5f*k)
+                      drawLine(red, center+Offset(17*k,-15*k), center+Offset(13*k,-11*k), 2.5f*k)
+                  }
+                  PadButton.Square -> {
+                      // PSP port light strike: narrower, compact fist with a single accent.
+                      val k = size / 27f
+                      val fist = Path().apply {
+                          moveTo(center.x-14*k,center.y+7*k); lineTo(center.x-12*k,center.y-2*k)
+                          quadraticTo(center.x-11*k,center.y-6*k,center.x-7*k,center.y-5*k)
+                          lineTo(center.x-6*k,center.y-10*k); quadraticTo(center.x-4*k,center.y-13*k,center.x-1*k,center.y-10*k)
+                          lineTo(center.x+1*k,center.y-5*k); lineTo(center.x+3*k,center.y-11*k)
+                          quadraticTo(center.x+6*k,center.y-13*k,center.x+8*k,center.y-9*k)
+                          lineTo(center.x+9*k,center.y-4*k); lineTo(center.x+12*k,center.y-7*k)
+                          quadraticTo(center.x+15*k,center.y-7*k,center.x+15*k,center.y-2*k)
+                          lineTo(center.x+13*k,center.y+6*k); quadraticTo(center.x+10*k,center.y+12*k,center.x+2*k,center.y+13*k)
+                          lineTo(center.x-8*k,center.y+12*k); close()
+                      }
+                      drawPath(fist, ivory)
+                      drawLine(Color(0xFF242326), center+Offset(-8*k,5*k), center+Offset(8*k,5*k), 2.1f*k)
+                      drawLine(red, center+Offset(-16*k,-13*k), center+Offset(-12*k,-9*k), 2.5f*k)
+                  }"""
+          if old in p:
+              p = p.replace(old, new, 1)
+          else:
+              # Whitespace can differ after earlier patches; replace the complete Kotlin when-branch by brace depth.
+              branch_start = p.find("PadButton.Triangle, PadButton.Square -> {")
+              if branch_start < 0:
+                  raise SystemExit("PSP Triangle/Square symbol branch not found")
+              brace_start = p.find("{", branch_start)
+              depth = 0
+              branch_end = -1
+              for pos in range(brace_start, len(p)):
+                  if p[pos] == "{": depth += 1
+                  elif p[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          branch_end = pos + 1
+                          break
+              if branch_end < 0:
+                  raise SystemExit("Could not close PSP Triangle/Square symbol branch")
+              p = p[:branch_start] + new.strip("\n") + p[branch_end:]
+
+          # --- Right half: a short tap sends Circle; a drag sends the right-stick camera axis. ---
+          # The previous PSP camera-zone step already routes right-side drags to PadStick.Right.
+          # Hold Circle while the pointer is still a tap; when movement marks it as a drag,
+          # Circle releases and the same pointer controls the camera.
+          handle_start = p.index("fun handle(")
+          release_start = p.index("fun releaseAll()", handle_start)
+          h = p[handle_start:release_start]
+          match = re.search(r"(?ms)^([ ]*)!change\.pressed -> \{.*?^\1\}", h)
+          if not match:
+              raise SystemExit("Could not update right-zone tap release")
+          ind = match.group(1)
+          replacement = ind + "!change.pressed -> {\n" + ind + "    if (fingers.remove(id) != null) change.consume()\n" + ind + "}"
+          h = h[:match.start()] + replacement + h[match.end():]
+          p = p[:handle_start] + h + p[release_start:]
+          p, count = re.subn(
+              r"(?m)^([ ]*)is Finger\.OnStick, is Finger\.OnFloatingStick, is Finger\.RightZone -> Unit$",
+              lambda m: m.group(1) + "is Finger.OnStick, is Finger.OnFloatingStick -> Unit\n" +
+                        m.group(1) + "is Finger.RightZone -> if (!finger.moved) add(PadButton.Circle)",
+              p,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not make a stationary right-zone touch hold Circle")
+          pad.write_text(p)
+
+          # --- Game activity: restore a visible in-game menu and add our own settings panel. ---
+          emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
+          e = emu.read_text()
+          imports = [
+              "import android.hardware.input.InputManager",
+              "import android.os.Handler",
+              "import android.os.Looper",
+              "import androidx.compose.runtime.Composable",
+              "import androidx.compose.runtime.remember",
+              "import androidx.compose.ui.Alignment",
+              "import androidx.compose.ui.unit.dp",
+              "import androidx.compose.foundation.layout.Arrangement",
+              "import androidx.compose.foundation.layout.Column",
+              "import androidx.compose.foundation.layout.Row",
+              "import androidx.compose.foundation.layout.Spacer",
+              "import androidx.compose.foundation.layout.height",
+              "import androidx.compose.foundation.layout.padding",
+              "import androidx.compose.material3.AlertDialog",
+              "import androidx.compose.material3.Slider",
+              "import androidx.compose.material3.Text",
+              "import androidx.compose.material3.TextButton",
+          ]
+          for line in imports:
+              if line not in e:
+                  e = e.replace("import androidx.compose.foundation.layout.Box\n", "import androidx.compose.foundation.layout.Box\n"+line+"\n", 1)
+          e = e.replace(
+              "private var menuOpen by mutableStateOf(false)",
+              """private var menuOpen by mutableStateOf(false)
+              private var gowSettingsOpen by mutableStateOf(false)
+              private val inputDeviceListener = object : InputManager.InputDeviceListener {
+                  override fun onInputDeviceAdded(deviceId: Int) = updateTouchPadForControllers()
+                  override fun onInputDeviceChanged(deviceId: Int) = updateTouchPadForControllers()
+                  override fun onInputDeviceRemoved(deviceId: Int) = updateTouchPadForControllers()
+              }""",
+              1,
+          )
+          e = e.replace(
+              "    private fun isControllerConnected(): Boolean =",
+              """    private fun updateTouchPadForControllers() {
+                  touchPadVisible = !isControllerConnected()
+              }
+
+              private fun isControllerConnected(): Boolean =""",
+              1,
+          )
+          e = e.replace(
+              "        touchPadVisible = !isControllerConnected()\n        gamepad.onControllerUsed",
+              "        touchPadVisible = !isControllerConnected()\n        getSystemService(InputManager::class.java)?.registerInputDeviceListener(inputDeviceListener, Handler(Looper.getMainLooper()))\n        gamepad.onControllerUsed",
+              1,
+          )
+          e = e.replace(
+              "    override fun onDestroy() {",
+              "    override fun onDestroy() {\n        getSystemService(InputManager::class.java)?.unregisterInputDeviceListener(inputDeviceListener)",
+              1,
+          )
+          e = e.replace("                menuOpen -> if (!stateBusy) closeMenu()", "                gowSettingsOpen -> gowSettingsOpen = false\n                menuOpen -> if (!stateBusy) closeMenu()", 1)
+          e = e.replace("core.hasActiveVm -> exit()", "core.hasActiveVm -> openMenu()", 1)
+
+          # A discreet, always-available in-game menu control sits above the rendered game.
+          anchor = """                    if (serial != null && settings?.gemini?.memosVisible == true && memoList.isNotEmpty()) {"""
+          menu_button = """                    if (core.hasActiveVm && !menuOpen && !gowSettingsOpen && !editPadOnly) {
+                          TextButton(onClick = ::openMenu, modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)) {
+                              Text("МЕНЮ")
+                          }
+                      }
+          """
+          if anchor not in e: raise SystemExit("Could not locate the in-game overlay insertion point")
+          e = e.replace(anchor, menu_button + anchor, 1)
+
+          # Replace the emulator's generic in-game menu with a Call of Duty Collection menu.
+          old_menu = """                    if (menuOpen && current != null) {
+                          InGameMenu(current, saveSlots, selectedSlot, stateBusy, serial != null, menuActions)
+                      }"""
+          new_menu = """                    if (menuOpen && current != null && !gowSettingsOpen) {
+                          CallOfDutyInGameMenu(
+                              onResume = ::closeMenu,
+                              onSettings = { gowSettingsOpen = true },
+                              onExit = { closeMenu(); exit() },
+                          )
+                      }
+                      if (gowSettingsOpen && current != null) {
+                          CallOfDutyQuickSettings(
+                              settings = current,
+                              onDismiss = { gowSettingsOpen = false },
+                              onApply = { updated ->
+                                  lifecycleScope.launch {
+                                      val gameSerial = serial
+                                      if (gameSerial != null) container.settingsRepository.updateGame(gameSerial) { updated }
+                                      else container.settingsRepository.updateGlobal { updated }
+                                  }
+                              },
+                          )
+                      }"""
+          if old_menu in e:
+              e = e.replace(old_menu, "", 1)
+          current_anchor = "                    val current = settings"
+          if current_anchor not in e:
+              raise SystemExit("Could not find the current settings binding inside the game overlay")
+          e = e.replace(current_anchor, current_anchor + "\n" + new_menu, 1)
+          e += """
+
+          @Composable
+          private fun CallOfDutyInGameMenu(onResume: () -> Unit, onSettings: () -> Unit, onExit: () -> Unit) {
+              AlertDialog(
+                  onDismissRequest = onResume,
+                  title = { Text("CALL OF DUTY") },
+                  text = {
+                      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                          Text("ИГРА ПРИОСТАНОВЛЕНА", color = Color(0xFFD5A66B))
+                          Text("Продолжи путь Кратоса или измени параметры игры.")
+                      }
+                  },
+                  confirmButton = { TextButton(onClick = onResume) { Text("ПРОДОЛЖИТЬ") } },
+                  dismissButton = {
+                      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                          TextButton(onClick = onSettings) { Text("НАСТРОЙКИ") }
+                          TextButton(onClick = onExit) { Text("ВЫХОД") }
+                      }
+                  },
+                  containerColor = Color(0xFF171311),
+                  titleContentColor = Color(0xFFFFD18A),
+                  textContentColor = Color(0xFFE7D8C8),
+              )
+          }
+
+          @Composable
+          private fun CallOfDutyQuickSettings(
+              settings: EmulatorSettings,
+              onDismiss: () -> Unit,
+              onApply: (EmulatorSettings) -> Unit,
+          ) {
+              val resolutions = listOf("auto", "1280x720", "1920x1080", "2560x1440")
+              var resolution by remember(settings.output.screenResOverride) {
+                  mutableStateOf(resolutions.indexOf(settings.output.screenResOverride).coerceAtLeast(0).toFloat())
+              }
+              var hardwareScale by remember(settings.output.upscaleFloat) {
+                  mutableStateOf(settings.output.upscaleFloat.coerceIn(0.5f, 2.5f))
+              }
+              var aspect by remember(settings.output.aspectRatio) { mutableStateOf(settings.output.aspectRatio) }
+              AlertDialog(
+                  onDismissRequest = onDismiss,
+                  title = { Text("НАСТРОЙКИ CALL OF DUTY") },
+                  text = {
+                      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                          Text("РАЗРЕШЕНИЕ ВЫВОДА  •  ${resolutions[resolution.toInt()]}", color = Color(0xFFD5A66B))
+                          Slider(value = resolution, onValueChange = { resolution = it }, valueRange = 0f..3f, steps = 2)
+                          Text("АППАРАТНОЕ МАСШТАБИРОВАНИЕ  •  ${String.format("%.2f", hardwareScale)}×", color = Color(0xFFD5A66B))
+                          Slider(value = hardwareScale, onValueChange = { hardwareScale = it }, valueRange = 0.5f..2.5f, steps = 7)
+                          Text("ФОРМАТ ЭКРАНА", color = Color(0xFFD5A66B))
+                          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                              TextButton(onClick = { aspect = 0 }) { Text(if (aspect == 0) "✓ STRETCH" else "STRETCH") }
+                              TextButton(onClick = { aspect = 3 }) { Text(if (aspect == 3) "✓ 16:9" else "16:9") }
+                          }
+                          Text("Плавная аппаратная фильтрация включена. Полноэкранный ландшафтный режим активен.")
+                      }
+                  },
+                  confirmButton = {
+                      TextButton(onClick = {
+                          val output = settings.output.copy(
+                              screenResOverride = resolutions[resolution.toInt()],
+                              upscaleFloat = hardwareScale,
+                              aspectRatio = aspect,
+                              orientation = 1,
+                          )
+                          val graphics = settings.graphics.copy(displayBilinear = 1)
+                          val osd = settings.osd.copy(
+                              osdShowMessages = false, osdShowVersion = false, osdShowInputs = false,
+                              osdShowSettings = false, osdShowHardwareInfo = false, osdShowResolution = false,
+                              osdShowSpeed = false, osdShowCpu = false, osdShowGpu = false,
+                              osdShowGpuStats = false, osdShowGsStats = false, osdShowVps = false,
+                              osdShowFrameTimes = false,
+                          )
+                          onApply(settings.copy(output = output, graphics = graphics, osd = osd))
+                          onDismiss()
+                      }) { Text("ПРИМЕНИТЬ") }
+                  },
+                  dismissButton = { TextButton(onClick = onDismiss) { Text("ОТМЕНА") } },
+                  containerColor = Color(0xFF171311),
+                  titleContentColor = Color(0xFFFFD18A),
+                  textContentColor = Color(0xFFE7D8C8),
+              )
+          }
+          """
+          emu.write_text(e)
+
+          # --- Fullscreen defaults and no emulator/debug OSD strings on first launch. ---
+          model = Path("emucore/src/main/java/com/kira3/ametrine/emucore/settings/EmulatorSettings.kt")
+          m = model.read_text()
+          m = m.replace("val aspectRatio: Int = 1,", "val aspectRatio: Int = 0,", 1)
+          m = m.replace("val orientation: Int = 0,", "val orientation: Int = 1,", 1)
+          m = m.replace("val osdShowMessages: Boolean = true,", "val osdShowMessages: Boolean = false,", 1)
+          model.write_text(m)
+
+          # --- Add PSP Collection launcher shortcut to the main menu. ---
+          library = Path("app/src/main/java/com/kira3/ametrine/ui/library/LibraryScreen.kt")
+          q = library.read_text()
+          if "val context = LocalContext.current" not in q[q.index("private fun LibraryContent("):q.index("private fun GameRow(")]:
+              q = q.replace("    var renaming by remember { mutableStateOf<Game?>(null) }",
+                            "    var renaming by remember { mutableStateOf<Game?>(null) }\n    val context = LocalContext.current", 1)
+          marker = 'Text("CALL OF DUTY PS2 COLLECTION  •  OFFLINE GAME LIBRARY", color = Color(0xFFB79A7D), style = MaterialTheme.typography.labelSmall)'
+          if marker not in q:
+              raise SystemExit("Could not find the PS2 launcher footer for the PSP app shortcut")
+          psp_button = """Button(
+                          onClick = {
+                              val launch = context.packageManager.getLaunchIntentForPackage("com.gow.pspmobilecollection")
+                              if (launch != null) context.startActivity(launch)
+                              else android.widget.Toast.makeText(context, "Установите Call of Duty PSP Collection, чтобы открыть PSP-версию.", android.widget.Toast.LENGTH_LONG).show()
+                          },
+                          modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                      ) { Text("ОТКРЫТЬ PSP ВЕРСИЮ") }
+                      Text(
+                          "Поиграйте в PSP-версию Call of Duty, адаптированную для Android. Вас ждут Chains of Olympus и Ghost of Sparta: две самостоятельные истории Кратоса, динамичные сражения, мифологические боссы и управление, настроенное для сенсорного экрана.",
+                          color = Color(0xFFE0CDB8),
+                          style = MaterialTheme.typography.bodySmall,
+                          textAlign = TextAlign.Center,
+                          modifier = Modifier.padding(top = 6.dp),
+                      )
+          """
+          q = q.replace(marker, marker + "\n                      " + psp_button, 1)
+          # Match the PSP launcher navigation hierarchy: home, settings, community.
+          nav_anchor = "horizontalAlignment = Alignment.CenterHorizontally,"
+          nav = """\n                      Row(
+                          Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                          horizontalArrangement = Arrangement.spacedBy(6.dp),
+                      ) {
+                          TextButton(onClick = {}) { Text("ГЛАВНАЯ") }
+                          TextButton(onClick = onOpenSettings) { Text("НАСТРОЙКИ") }
+                          TextButton(onClick = {
+                              runCatching {
+                                  context.startActivity(android.content.Intent(
+                                      android.content.Intent.ACTION_VIEW,
+                                      android.net.Uri.parse("https://t.me/portistarihigr"),
+                                  ))
+                              }
+                          }) { Text("СООБЩЕСТВО") }
+                      }
+                      Text(
+                          "HQ  /  THE GODS WILL FALL",
+                          color = Color(0xFFC45A50),
+                          style = MaterialTheme.typography.labelSmall,
+                          fontWeight = FontWeight.Bold,
+                      )
+          """
+          if nav_anchor in q and "HQ  /  THE GODS WILL FALL" not in q:
+              nav_pos = q.index(nav_anchor)
+              close_pos = q.index(") {", nav_pos) + 3
+              q = q[:close_pos] + nav + q[close_pos:]
+          if "import androidx.compose.material3.TextButton" not in q:
+              q = q.replace("import androidx.compose.material3.Button", "import androidx.compose.material3.Button" + chr(10) + "import androidx.compose.material3.TextButton", 1)
+          # PSP-style horizontal game carousel with cover-like cinematic panels.
+          for line in [
+              "import androidx.compose.foundation.horizontalScroll",
+              "import androidx.compose.foundation.layout.width",
+          ]:
+              if line not in q:
+                  q = q.replace("import androidx.compose.foundation.ExperimentalFoundationApi", line + "\nimport androidx.compose.foundation.ExperimentalFoundationApi", 1)
+          card_pattern = r"(?ms)^([ ]*)games\.forEachIndexed \{ index, game ->\n.*?^\1\}\n(?=[ ]*OutlinedButton\(onClick = onPickGameFolder)"
+          match = re.search(card_pattern, q)
+          if not match:
+              raise SystemExit("Could not locate the game list for the PSP-style horizontal carousel")
+          ind = match.group(1)
+          carousel = (
+              ind + 'Text("SELECT YOUR GAME", color = Color(0xFFC9BBAA), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)\n' +
+              ind + "Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {\n" +
+              ind + "    games.forEachIndexed { index, game ->\n" +
+              ind + "        Card(modifier = Modifier.width(260.dp).padding(vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = if (index % 2 == 0) Color(0xFF35231D) else Color(0xFF241713)), shape = RoundedCornerShape(10.dp)) {\n" +
+              ind + "            Column(Modifier.fillMaxWidth()) {\n" +
+              ind + "                Box(Modifier.fillMaxWidth().height(142.dp).background(Brush.linearGradient(listOf(Color(0xFF08090B), Color(0xFF632B22), Color(0xFF1B1110))), RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)), contentAlignment = Alignment.Center) {\n" +
+              ind + "                    Text(game.title.uppercase(), color = Color(0xFFFFD18A), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, modifier = Modifier.padding(12.dp))\n" +
+              ind + "                }\n" +
+              ind + "                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {\n" +
+              ind + '                    Text("CALL OF DUTY", color = Color(0xFFFFD18A), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)\n' +
+              ind + "                    Text(game.details(), color = Color(0xFFCDB9A4), style = MaterialTheme.typography.bodySmall)\n" +
+              ind + '                    Button(onClick = { onGameClick(game) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("ИГРАТЬ") }\n' +
+              ind + "                }\n" +
+              ind + "            }\n" +
+              ind + "        }\n" +
+              ind + "    }\n" +
+              ind + "}\n"
+          )
+          q = q[:match.start()] + carousel + q[match.end():]
+          q = q.replace("ТРЕБУЕТСЯ BIOS PLAYSTATION 2", "ТРЕБУЕТСЯ СИСТЕМНЫЙ ФАЙЛ")
+          q = q.replace("Добавь свой BIOS один раз — приложение сохранит его для следующих запусков.", "Добавь системный файл один раз — приложение сохранит его для следующих запусков.")
+          q = q.replace("УСТАНОВИТЬ BIOS", "УСТАНОВИТЬ")
+          q = q.replace('Text("BIOS")', 'Text("СИСТЕМНЫЙ ФАЙЛ")')
+          library.write_text(q)
+
+          # Allow Android 11+ to discover the installed PSP port package.
+          manifest = Path("app/src/main/AndroidManifest.xml")
+          a = manifest.read_text()
+          if 'com.gow.pspmobilecollection' not in a:
+              a = a.replace('<application', '<queries><package android:name="com.gow.pspmobilecollection" /></queries>\n    <application', 1)
+          manifest.write_text(a)
+          PY
+      - name: Build optimized ARM64 APK
+        working-directory: ps2-source
+        run: ./gradlew --build-cache --parallel --configure-on-demand --max-workers=2 --stacktrace :app:assembleDebug
+      - name: Verify APK
+        run: |
+          APK="$(find ps2-source/app/build/outputs/apk/debug -name '*.apk' -print -quit)"
+          test -n "$APK"
+          echo "Built: $APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CallOfDuty-PS2-Collection
+          path: ps2-source/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
