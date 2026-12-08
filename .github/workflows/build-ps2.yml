@@ -65,9 +65,9 @@ jobs:
         working-directory: ps2-source
         run: |
           set -euo pipefail
-          grep -RIl --exclude-dir=.git 'com.kira3.ametrine' app | xargs -r sed -i 's/com\.kira3\.ametrine/com\.gow\.ps2collection/g'
+          grep -RIl --exclude-dir=.git 'com.kira3.ametrine' app | xargs -r sed -i 's/com\.kira3\.ametrine/com\.cod\.ps2collection/g'
           # Keep the emulator-core library namespace intact; only the app namespace is rebranded.
-          grep -RIl --exclude-dir=.git 'com.cod.ps2collection.emucore' app | xargs -r sed -i 's/com\.gow\.ps2collection\.emucore/com\.kira3\.ametrine\.emucore/g'
+          grep -RIl --exclude-dir=.git 'com.cod.ps2collection.emucore' app | xargs -r sed -i 's/com\.cod\.ps2collection\.emucore/com\.kira3\.ametrine\.emucore/g'
           sed -i 's/namespace = "com.kira3.ametrine"/namespace = "com.cod.ps2collection"/; s/applicationId = "com.kira3.ametrine"/applicationId = "com.cod.ps2collection"/; s/compileSdk { version = release(37) }/compileSdk = 36/; s/targetSdk = 37/targetSdk = 36/' app/build.gradle.kts
           sed -i 's/<string name="app_name">Ametrine<\//<string name="app_name">Call of Duty PS2 Collection<\//' app/src/main/res/values/strings.xml
       - name: Apply Call of Duty Collection interface
@@ -146,12 +146,16 @@ jobs:
                           }
                       }
 
-                      val games = state.games
+                      // Only expose Call of Duty: World at War – Final Fronts in this build.
+          val games = state.games?.filter { game ->
+              game.title.contains("World at War", ignoreCase = true) ||
+                  game.title.contains("Final Fronts", ignoreCase = true)
+          }
                       when {
                           games == null -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
                           !state.hasGameFolder || games.isEmpty() -> {
                               Text(
-                                  if (!state.hasGameFolder) "ВЫБЕРИ ПАПКУ С ИГРАМИ" else "В ПАПКЕ НЕ НАЙДЕНЫ ОБРАЗЫ PS2",
+                                  if (!state.hasGameFolder) "ВЫБЕРИ ПАПКУ С ИГРАМИ" else "ОБРАЗ WORLD AT WAR: FINAL FRONTS НЕ НАЙДЕН",
                                   color = Color(0xFFE9D6C0),
                                   style = MaterialTheme.typography.titleMedium,
                                   textAlign = TextAlign.Center,
@@ -169,7 +173,7 @@ jobs:
                                       shape = RoundedCornerShape(12.dp),
                                   ) {
                                       Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp)) {
-                                          Text("CALL OF DUTY", color = Color(0xFFFFD18A), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                          Text("WORLD AT WAR: FINAL FRONTS", color = Color(0xFFFFD18A), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                                           Text(game.title.uppercase(), color = Color(0xFFFFE8CC), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                           Text(game.details(), color = Color(0xFFCDB9A4), style = MaterialTheme.typography.bodySmall)
                                           Button(onClick = { onGameClick(game) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
