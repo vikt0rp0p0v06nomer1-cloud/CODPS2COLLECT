@@ -1,5 +1,5 @@
-name: Build World at War: Final Fronts
-run-name: World at War: Final Fronts ARM64 build
+name: "Build World at War: Final Fronts"
+run-name: "World at War: Final Fronts ARM64 build"
 on:
   push:
     branches: [ main ]
