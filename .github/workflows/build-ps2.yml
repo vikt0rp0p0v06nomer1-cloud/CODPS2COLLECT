@@ -61,7 +61,7 @@ jobs:
           else
             echo "No custom intro.mp4 supplied; build will use the built-in launch flow"
           fi
-      - name: Rebrand as World at War: Final Fronts
+      - name: "Rebrand as World at War: Final Fronts"
         working-directory: ps2-source
         run: |
           set -euo pipefail
