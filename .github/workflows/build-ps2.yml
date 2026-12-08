@@ -1,5 +1,5 @@
-name: Build Call of Duty PS2 Collection
-run-name: Call of Duty PS2 Collection ARM64 build
+name: Build World at War: Final Fronts
+run-name: World at War: Final Fronts ARM64 build
 on:
   push:
     branches: [ main ]
@@ -61,7 +61,7 @@ jobs:
           else
             echo "No custom intro.mp4 supplied; build will use the built-in launch flow"
           fi
-      - name: Rebrand as Call of Duty PS2 Collection
+      - name: Rebrand as World at War: Final Fronts
         working-directory: ps2-source
         run: |
           set -euo pipefail
@@ -69,7 +69,7 @@ jobs:
           # Keep the emulator-core library namespace intact; only the app namespace is rebranded.
           grep -RIl --exclude-dir=.git 'com.cod.ps2collection.emucore' app | xargs -r sed -i 's/com\.cod\.ps2collection\.emucore/com\.kira3\.ametrine\.emucore/g'
           sed -i 's/namespace = "com.kira3.ametrine"/namespace = "com.cod.ps2collection"/; s/applicationId = "com.kira3.ametrine"/applicationId = "com.cod.ps2collection"/; s/compileSdk { version = release(37) }/compileSdk = 36/; s/targetSdk = 37/targetSdk = 36/' app/build.gradle.kts
-          sed -i 's/<string name="app_name">Ametrine<\//<string name="app_name">Call of Duty PS2 Collection<\//' app/src/main/res/values/strings.xml
+          sed -i 's/<string name="app_name">Ametrine<\//<string name="app_name">World at War: Final Fronts<\//' app/src/main/res/values/strings.xml
       - name: Apply Call of Duty Collection interface
         working-directory: ps2-source
         run: |
@@ -120,7 +120,7 @@ jobs:
                           textAlign = TextAlign.Center,
                       )
                       Text(
-                          "CALL OF DUTY PS2 COLLECTION",
+                          "FINAL FRONTS • PLAYSTATION 2",
                           style = MaterialTheme.typography.labelMedium,
                           color = Color(0xFFD0B99E),
                           textAlign = TextAlign.Center,
@@ -1208,7 +1208,7 @@ jobs:
               ind + "                    Text(game.title.uppercase(), color = Color(0xFFFFD18A), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, modifier = Modifier.padding(12.dp))\n" +
               ind + "                }\n" +
               ind + "                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {\n" +
-              ind + '                    Text("CALL OF DUTY", color = Color(0xFFFFD18A), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)\n' +
+              ind + '                    Text("WORLD AT WAR", color = Color(0xFFFFD18A), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)\n' +
               ind + "                    Text(game.details(), color = Color(0xFFCDB9A4), style = MaterialTheme.typography.bodySmall)\n" +
               ind + '                    Button(onClick = { onGameClick(game) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("ИГРАТЬ") }\n' +
               ind + "                }\n" +
