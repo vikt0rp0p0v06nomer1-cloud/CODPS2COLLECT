@@ -2612,16 +2612,19 @@ jobs:
           if sig not in s: raise SystemExit("drawPad signature not found")
           s=s.replace(sig,"    textMeasurer: TextMeasurer,\n    actionArt: Map<PadButton, androidx.compose.ui.graphics.ImageBitmap>,\n)",1)
           # Replace all PS-style glyph/vector rendering with actual raster action art.
-          old='drawPspActionSymbol(control.button, b.center, b.width * 0.22f)'
-          new="""actionArt[control.button]?.let { art ->
-                          val side = (min(b.width, b.height) * 0.72f).roundToInt()
-                          drawImage(art, dstOffset = IntOffset((b.center.x - side / 2f).roundToInt(), (b.center.y - side / 2f).roundToInt()), dstSize = IntSize(side, side))
-                      }"""
-          if old in s: s=s.replace(old,new)
-          elif "drawFaceSymbol(control.button, b.center" in s:
-              s=s.replace("drawFaceSymbol(control.button, b.center, b.width * 0.22f)",new)
+          import re
+          pattern = re.compile(r"(?m)^([ \\t]*)drawPspActionSymbol\\(control\\.button,\\s*b\\.center,\\s*b\\.width.*\\)$")
+          new = """actionArt[control.button]?.let { art ->
+              val side = (min(b.width, b.height) * 0.72f).roundToInt()
+              drawImage(art, dstOffset = IntOffset((b.center.x - side / 2f).roundToInt(), (b.center.y - side / 2f).roundToInt()), dstSize = IntSize(side, side))
+          }"""
+          match = pattern.search(s)
+          if match:
+              indent = match.group(1)
+              block = indent + new.replace("\\n", "\\n" + indent)
+              s = s[:match.start()] + block + s[match.end():]
           elif "actionArt[control.button]" not in s:
-              raise SystemExit("Could not find button artwork call to replace")
+              raise SystemExit("Could not find action artwork draw call (including scaled-size variant)")
           # Remove obsolete vector PS symbol renderer so no face symbols can be drawn.
           import re
           s=re.sub(r"(?s)private fun DrawScope\.drawFaceSymbol\(.*?\n}\n", "", s)
