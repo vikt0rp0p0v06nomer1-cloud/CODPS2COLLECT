@@ -1164,7 +1164,7 @@ jobs:
           # --- Add PSP Collection launcher shortcut to the main menu. ---
           library = Path("app/src/main/java/com/kira3/ametrine/ui/library/LibraryScreen.kt")
           q = library.read_text()
-          if "val context = LocalContext.current" not in q[q.index("private fun LibraryContent("):q.index("private fun GameRow(")]:
+          if "val context = androidx.compose.ui.platform.LocalContext.current" not in q[q.index("private fun LibraryContent("):q.index("private fun GameRow(")]:
               q = q.replace("    var renaming by remember { mutableStateOf<Game?>(null) }",
                             "    var renaming by remember { mutableStateOf<Game?>(null) }\n    val context = LocalContext.current", 1)
           marker = 'Text("CALL OF DUTY PS2 COLLECTION  •  OFFLINE GAME LIBRARY", color = Color(0xFFB79A7D), style = MaterialTheme.typography.labelSmall)'
@@ -2584,9 +2584,15 @@ jobs:
               "import androidx.compose.ui.unit.IntOffset",
               "import androidx.compose.ui.unit.IntSize",
           ]
+          # Insert imports as a single block directly after the package declaration.
+          package_line = "package com.kira3.ametrine.emulation.input"
+          if package_line not in s:
+              raise SystemExit("TouchPad package declaration missing")
+          header, body = s.split("\n", 1)
           for item in imports:
-              if item not in s:
-                  s=s.replace("package com.kira3.ametrine.emulation.input\n", "package com.kira3.ametrine.emulation.input\n\n"+item+"\n",1)
+              if item not in header + "\n" + body:
+                  header += "\n" + item
+          s = header + "\n" + body
           anchor="    val view = LocalView.current"
           if anchor not in s: raise SystemExit("TouchPad composable context anchor missing")
           map_code="""    val context = LocalContext.current
