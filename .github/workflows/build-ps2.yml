@@ -2291,10 +2291,10 @@ jobs:
           p = p.replace("private val Outline = Color(0xFFD0A36B)", "private val Outline = Color(0xFF65C8FF)")
           p = p.replace("private val Label = Color(0xFFF0E5D4)", "private val Label = Color(0xFFD8F3FF)")
 
-          condition = "control.button == PadButton.L1 || control.button == PadButton.Triangle || control.button == PadButton.Circle || control.button == PadButton.Cross || control.button == PadButton.Square"
-          if condition in p:
-              p = p.replace(condition, "control.button in setOf(PadButton.L1, PadButton.L2, PadButton.R1, PadButton.R2, PadButton.L3, PadButton.R3, PadButton.Triangle, PadButton.Circle, PadButton.Cross, PadButton.Square)", 1)
-          elif "PadButton.L3, PadButton.R3" not in p:
+          dispatch = re.search(r"(?m)^([ \t]*)if \(control\.button == PadButton\.L1 \|\|.*PadButton\.Square.*\) \{$", p)
+          if dispatch:
+              p = p[:dispatch.start()] + dispatch.group(1) + "if (control.button in setOf(PadButton.L1, PadButton.L2, PadButton.R1, PadButton.R2, PadButton.L3, PadButton.R3, PadButton.Triangle, PadButton.Circle, PadButton.Cross, PadButton.Square)) {" + p[dispatch.end():]
+          elif "control.button in setOf(PadButton.L1, PadButton.L2, PadButton.R1, PadButton.R2, PadButton.L3, PadButton.R3" not in p:
               raise SystemExit("Could not find the action texture dispatch")
 
           # Replace the artwork helper with the blue Call of Duty action set.
@@ -2443,37 +2443,17 @@ jobs:
           finger_anchor = "        class OnButton(var button: PadButton?) : Finger"
           if "class OnToggleButton" not in p:
               p = p.replace(finger_anchor, finger_anchor + "\n        class OnToggleButton(val button: PadButton) : Finger", 1)
-          old_down = """                    val hit = hitTest(controls, change.position)
-                      fingers[id] = when (hit) {
-                          is TouchControl.Button -> Finger.OnButton(hit.button)"""
-          new_down = """                    val hit = hitTest(controls, change.position)
-                      if (hit is TouchControl.Button && hit.button in setOf(PadButton.L1, PadButton.L3)) {
-                          if (!toggledButtons.add(hit.button)) toggledButtons.remove(hit.button)
-                          fingers[id] = Finger.OnToggleButton(hit.button)
-                      } else fingers[id] = when (hit) {
-                          is TouchControl.Button -> Finger.OnButton(hit.button)"""
-          if old_down in p:
-              p = p.replace(old_down, new_down, 1)
-          elif "Finger.OnToggleButton(hit.button)" not in p:
-              # Formatting may differ; replace only the stable assignment prelude.
-              marker = "                    val hit = hitTest(controls, change.position)\n                    fingers[id] = when (hit) {"
-              if marker not in p:
+          # Insert a toggle finger before the ordinary button-down branch.
+          marker = "val hit = hitTest(controls, change.position)\n"
+          if "Finger.OnToggleButton(hit.button)" not in p:
+              pat = re.compile(r"(?m)^(\s*)val hit = hitTest\(controls, change\.position\)\n\1fingers\[id\] = when \(hit\) \{")
+              m = pat.search(p)
+              if not m:
                   raise SystemExit("Could not locate button-down assignment for L3 toggle")
-              p = p.replace(marker, """                    val hit = hitTest(controls, change.position)
-                    if (hit is TouchControl.Button && hit.button in setOf(PadButton.L1, PadButton.L3)) {
-                        if (!toggledButtons.add(hit.button)) toggledButtons.remove(hit.button)
-                        fingers[id] = Finger.OnToggleButton(hit.button)
-                    } else fingers[id] = when (hit) {""", 1)
-          p = p.replace(
-              "                        is Finger.OnButton -> finger.button = controls",
-              "                        is Finger.OnToggleButton -> Unit\n                        is Finger.OnButton -> finger.button = controls",
-              1,
-          )
-          p = p.replace(
-              "                is Finger.OnButton -> finger.button?.let(::add)",
-              "                is Finger.OnToggleButton -> Unit\n                is Finger.OnButton -> finger.button?.let(::add)",
-              1,
-          )
+              ind = m.group(1)
+              repl = ind + "val hit = hitTest(controls, change.position)\n" + ind + "if (hit is TouchControl.Button && hit.button in setOf(PadButton.L1, PadButton.L3)) {\n" + ind + "    if (!toggledButtons.add(hit.button)) toggledButtons.remove(hit.button)\n" + ind + "    fingers[id] = Finger.OnToggleButton(hit.button)\n" + ind + "} else fingers[id] = when (hit) {"
+              p = p[:m.start()] + repl + p[m.end():]
+          p = re.sub(r"(?m)^(\s*)is Finger\.OnButton ->", r"\1is Finger.OnToggleButton -> Unit\n\1is Finger.OnButton ->", p)
           p = p.replace(
               "        val nowPressed = buildSet {\n",
               "        val nowPressed = buildSet {\n            addAll(toggledButtons)\n",
