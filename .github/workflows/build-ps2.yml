@@ -2265,8 +2265,18 @@ jobs:
               val blue = Color(0xFF39B8FF)
               val deep = Color(0xFF123B5A)
               val sw = (size * 0.105f).coerceAtLeast(1.5f)
-              fun line(a: Offset, b: Offset, color: Color = ice, width: Float = sw) =
+              // Layered machined-metal emblem: recessed shadow, brushed-steel rim and glass highlight.
+              drawCircle(Color(0x99000000), size * 1.02f, center + Offset(size * 0.035f, size * 0.055f))
+              drawCircle(Color(0xFF061421), size * 0.99f, center)
+              drawCircle(Color(0xFF174B6C), size * 0.91f, center, style = Stroke(sw * 1.7f))
+              drawCircle(Color(0x667DE0FF), size * 0.82f, center, style = Stroke(sw * 0.65f))
+              drawCircle(Color(0x44FFFFFF), size * 0.68f, center + Offset(-size * 0.10f, -size * 0.14f), style = Stroke(sw * 0.55f))
+              fun line(a: Offset, b: Offset, color: Color = ice, width: Float = sw) {
+                  val shadow = Offset(size * 0.025f, size * 0.035f)
+                  drawLine(Color(0xAA000000), a + shadow, b + shadow, width * 1.75f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                  drawLine(deep, a, b, width * 1.35f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
                   drawLine(color, a, b, width, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+              }
               when (button) {
                   PadButton.L1 -> {
                       drawCircle(blue, size * 0.66f, center, style = Stroke(sw))
@@ -2445,8 +2455,8 @@ jobs:
               "Color(0xFF77716A)": "Color(0xFF4C91B8)",
           }.items():
               p = p.replace(old, new)
-          # Reduce Circle's effective hit area: edge taps become camera gestures,
-          # while a deliberate press on the center still crouches.
+          # Right-side camera touches must never be mistaken for Circle.
+          # Keep crouch hit-testing tightly confined to the exact visible button center.
           hs = p.find("    private fun hitTest(")
           he = p.find("    private fun TouchControl.Button.contains", hs)
           if hs < 0 or he < 0:
@@ -2458,7 +2468,7 @@ jobs:
               return controls.firstOrNull {
                   when (it) {
                       is TouchControl.Button -> if (it.button == PadButton.Circle) {
-                          (position - it.bounds.center).getDistance() <= min(it.bounds.width, it.bounds.height) * 0.30f
+                          it.bounds.contains(position) && (position - it.bounds.center).getDistance() <= min(it.bounds.width, it.bounds.height) * 0.13f
                       } else it.contains(position)
                       is TouchControl.DPad -> (position - it.center).getDistance() <= it.radius * 1.15f
                       is TouchControl.Stick -> false
