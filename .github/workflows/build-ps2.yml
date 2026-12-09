@@ -2444,14 +2444,13 @@ jobs:
           if "class OnToggleButton" not in p:
               p = p.replace(finger_anchor, finger_anchor + "\n        class OnToggleButton(val button: PadButton) : Finger", 1)
           # Insert a toggle finger before the ordinary button-down branch.
-          marker = "val hit = hitTest(controls, change.position)\n"
           if "Finger.OnToggleButton(hit.button)" not in p:
-              pat = re.compile(r"(?m)^(\s*)val hit = hitTest\(controls, change\.position\)\n\1fingers\[id\] = when \(hit\) \{")
+              pat = re.compile(r"(?m)^(\s*)fingers\[id\] = when \(hit\) \{$")
               m = pat.search(p)
               if not m:
-                  raise SystemExit("Could not locate button-down assignment for L3 toggle")
+                  raise SystemExit("Could not locate captured button-down assignment for L3 toggle")
               ind = m.group(1)
-              repl = ind + "val hit = hitTest(controls, change.position)\n" + ind + "if (hit is TouchControl.Button && hit.button in setOf(PadButton.L1, PadButton.L3)) {\n" + ind + "    if (!toggledButtons.add(hit.button)) toggledButtons.remove(hit.button)\n" + ind + "    fingers[id] = Finger.OnToggleButton(hit.button)\n" + ind + "} else fingers[id] = when (hit) {"
+              repl = ind + "if (hit is TouchControl.Button && hit.button in setOf(PadButton.L1, PadButton.L3)) {\n" + ind + "    if (!toggledButtons.add(hit.button)) toggledButtons.remove(hit.button)\n" + ind + "    fingers[id] = Finger.OnToggleButton(hit.button)\n" + ind + "} else fingers[id] = when (hit) {"
               p = p[:m.start()] + repl + p[m.end():]
           p = re.sub(r"(?m)^(\s*)is Finger\.OnButton ->", r"\1is Finger.OnToggleButton -> Unit\n\1is Finger.OnButton ->", p)
           p = p.replace(
