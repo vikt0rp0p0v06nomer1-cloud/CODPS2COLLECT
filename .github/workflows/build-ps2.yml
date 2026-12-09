@@ -2613,7 +2613,7 @@ jobs:
           s=s.replace(sig,"    textMeasurer: TextMeasurer,\n    actionArt: Map<PadButton, androidx.compose.ui.graphics.ImageBitmap>,\n)",1)
           # Replace all PS-style glyph/vector rendering with actual raster action art.
           import re
-          pattern = re.compile(r"(?m)^([ \\t]*)drawPspActionSymbol\\(control\\.button,\\s*b\\.center,.*\\)$")
+          pattern = re.compile(r"(?m)^([ \t]*)drawPspActionSymbol\(control\.button,\s*b\.center,.*\)$")
           new = """actionArt[control.button]?.let { art ->
               val side = (min(b.width, b.height) * 0.72f).roundToInt()
               drawImage(art, dstOffset = IntOffset((b.center.x - side / 2f).roundToInt(), (b.center.y - side / 2f).roundToInt()), dstSize = IntSize(side, side))
@@ -2622,7 +2622,7 @@ jobs:
           if not match:
               raise SystemExit("Could not find scaled action artwork draw call")
           indent = match.group(1)
-          block = indent + new.replace("\\n", "\\n" + indent)
+          block = indent + new.replace("\n", "\n" + indent)
           s = s[:match.start()] + block + s[match.end():]
           # Remove obsolete vector PS symbol renderer so no face symbols can be drawn.
           import re
