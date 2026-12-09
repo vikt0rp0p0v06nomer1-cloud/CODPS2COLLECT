@@ -2488,6 +2488,146 @@ jobs:
           q = q.replace("at(0.94f, 0.68f)", "at(0.91f, 0.68f)")
           layout.write_text(q)
           PY
+      - name: Generate and wire dedicated COD action PNG textures
+        working-directory: ps2-source
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw, ImageFilter
+          from pathlib import Path
+          import math
+          out = Path("app/src/main/res/drawable-nodpi")
+          out.mkdir(parents=True, exist_ok=True)
+          names = ["aim","smoke","bullet","frag","run","knife","weapon","interact","jump","crouch"]
+          for name in names:
+              N=384
+              im=Image.new("RGBA",(N,N),(0,0,0,0))
+              # Dark, machined circular control face with a layered cyan steel rim.
+              d=ImageDraw.Draw(im)
+              d.ellipse((15,15,369,369), fill=(2,12,21,245), outline=(22,91,128,255), width=12)
+              d.ellipse((29,29,355,355), outline=(111,207,246,220), width=4)
+              d.ellipse((48,48,336,336), fill=(8,30,47,255), outline=(37,119,158,210), width=3)
+              # Subtle radial machining marks and upper glass glint.
+              for rr in range(135,151,4):
+                  d.arc((192-rr,192-rr,192+rr,192+rr),195,345,fill=(74,155,190,100),width=2)
+              d.arc((55,48,329,270),195,335,fill=(174,231,255,75),width=5)
+              c=(226,246,255,255); b=(67,183,235,255); dark=(9,49,72,255)
+              def line(points, fill=c, width=13):
+                  d.line(points,fill=(0,0,0,180),width=width+8,joint="curve")
+                  d.line(points,fill=dark,width=width+3,joint="curve")
+                  d.line(points,fill=fill,width=width,joint="curve")
+              if name=="aim":
+                  d.ellipse((95,95,289,289),outline=b,width=13); d.ellipse((151,151,233,233),outline=c,width=12)
+                  line([(192,55),(192,112)],b,12); line([(192,272),(192,329)],b,12)
+                  line([(55,192),(112,192)],b,12); line([(272,192),(329,192)],b,12)
+                  d.ellipse((178,178,206,206),fill=c)
+              elif name=="bullet":
+                  line([(58,192),(135,192)],b,16); line([(78,145),(143,169)],c,8); line([(78,239),(143,215)],c,8)
+                  d.polygon([(126,155),(265,155),(326,192),(265,229),(126,229)],fill=c)
+                  d.polygon([(265,155),(326,192),(265,229)],fill=(104,199,237,255))
+                  line([(266,192),(334,192)],b,7)
+              elif name=="smoke":
+                  d.rounded_rectangle((122,183,263,291),radius=24,fill=(170,209,224,255),outline=b,width=9)
+                  for x in (151,192,233): d.line((x,197,x,276),fill=(43,101,126,255),width=6)
+                  d.arc((90,70,222,210),185,335,fill=c,width=17); d.arc((160,55,293,195),195,345,fill=b,width=17)
+                  d.arc((217,110,326,221),205,340,fill=c,width=13)
+              elif name=="frag":
+                  d.rounded_rectangle((124,105,259,292),radius=35,fill=(185,209,219,255),outline=c,width=9)
+                  for y in (145,184,223,262): d.line((132,y,251,y),fill=(38,91,116,255),width=8)
+                  d.rectangle((164,77,224,113),fill=b); line([(211,84),(273,48)],c,12)
+                  d.ellipse((263,37,282,56),fill=b)
+              elif name=="run":
+                  d.ellipse((230,65,276,111),fill=c)
+                  line([(236,121),(185,212),(243,235)],c,19)
+                  line([(213,151),(143,125),(96,155)],b,16)
+                  line([(211,156),(281,169),(319,142)],c,16)
+                  line([(190,204),(119,272),(74,319)],b,20)
+                  line([(235,229),(292,282),(331,319)],c,20)
+                  line([(165,174),(222,183)],b,12)
+              elif name=="knife":
+                  d.polygon([(83,269),(253,83),(300,65),(279,119),(111,293)],fill=c,outline=b)
+                  line([(95,274),(55,316)],b,24); line([(116,294),(77,334)],c,10)
+                  d.line((120,255,266,102),fill=(255,255,255,180),width=5)
+              elif name=="weapon":
+                  line([(64,179),(307,179)],c,20); line([(112,153),(112,204)],b,13)
+                  line([(247,153),(247,204)],b,13); line([(162,200),(162,259)],c,13)
+                  line([(140,238),(162,260),(184,238)],b,12)
+              elif name=="interact":
+                  # Open hand silhouette.
+                  d.rounded_rectangle((125,170,260,296),radius=48,fill=c,outline=b,width=8)
+                  for x,h in ((128,135),(160,88),(194,72),(228,104)):
+                      d.rounded_rectangle((x, h, x+29, 221),radius=14,fill=c,outline=b,width=5)
+                  line([(130,214),(91,183),(71,205),(124,272)],b,12)
+              elif name=="jump":
+                  d.ellipse((170,65,214,109),fill=c)
+                  line([(192,119),(192,220)],c,19)
+                  line([(188,145),(103,85)],b,17); line([(196,145),(281,85)],b,17)
+                  line([(192,215),(111,284)],c,20); line([(192,215),(276,284)],c,20)
+              elif name=="crouch":
+                  d.ellipse((108,87,153,132),fill=c)
+                  line([(135,141),(202,218),(267,218)],c,19)
+                  line([(176,187),(105,245),(71,246)],b,18)
+                  line([(202,218),(258,288),(307,288)],c,19)
+              # Add a subtle soft edge glow, retaining transparent outside.
+              glow=im.filter(ImageFilter.GaussianBlur(7))
+              im=Image.alpha_composite(glow,im)
+              im.save(out/f"cod_{name}.png", optimize=True)
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPad.kt")
+          s=p.read_text()
+          imports=[
+              "import android.graphics.BitmapFactory",
+              "import androidx.compose.ui.graphics.asImageBitmap",
+              "import androidx.compose.ui.platform.LocalContext",
+              "import androidx.compose.ui.unit.IntOffset",
+              "import androidx.compose.ui.unit.IntSize",
+          ]
+          for item in imports:
+              if item not in s:
+                  s=s.replace("package com.kira3.ametrine.emulation.input\n", "package com.kira3.ametrine.emulation.input\n\n"+item+"\n",1)
+          anchor="    val view = LocalView.current"
+          if anchor not in s: raise SystemExit("TouchPad composable context anchor missing")
+          map_code="""    val context = LocalContext.current
+          val actionArt = remember(context) {
+              mapOf(
+                  PadButton.L1 to R.drawable.cod_aim,
+                  PadButton.L2 to R.drawable.cod_smoke,
+                  PadButton.R1 to R.drawable.cod_bullet,
+                  PadButton.R2 to R.drawable.cod_frag,
+                  PadButton.L3 to R.drawable.cod_run,
+                  PadButton.R3 to R.drawable.cod_knife,
+                  PadButton.Triangle to R.drawable.cod_weapon,
+                  PadButton.Square to R.drawable.cod_interact,
+                  PadButton.Cross to R.drawable.cod_jump,
+                  PadButton.Circle to R.drawable.cod_crouch,
+              ).mapValues { (_, id) -> BitmapFactory.decodeResource(context.resources, id).asImageBitmap() }
+          }
+          """
+          if "val actionArt = remember(context)" not in s:
+              s=s.replace(anchor,map_code+anchor,1)
+          s=s.replace("drawPad(layout, tracker, labels, textMeasurer)","drawPad(layout, tracker, labels, textMeasurer, actionArt)",1)
+          sig="    textMeasurer: TextMeasurer,\n)"
+          if sig not in s: raise SystemExit("drawPad signature not found")
+          s=s.replace(sig,"    textMeasurer: TextMeasurer,\n    actionArt: Map<PadButton, androidx.compose.ui.graphics.ImageBitmap>,\n)",1)
+          # Replace all PS-style glyph/vector rendering with actual raster action art.
+          old='drawPspActionSymbol(control.button, b.center, b.width * 0.22f)'
+          new="""actionArt[control.button]?.let { art ->
+                          val side = (min(b.width, b.height) * 0.72f).roundToInt()
+                          drawImage(art, dstOffset = IntOffset((b.center.x - side / 2f).roundToInt(), (b.center.y - side / 2f).roundToInt()), dstSize = IntSize(side, side))
+                      }"""
+          if old in s: s=s.replace(old,new)
+          elif "drawFaceSymbol(control.button, b.center" in s:
+              s=s.replace("drawFaceSymbol(control.button, b.center, b.width * 0.22f)",new)
+          elif "actionArt[control.button]" not in s:
+              raise SystemExit("Could not find button artwork call to replace")
+          # Remove obsolete vector PS symbol renderer so no face symbols can be drawn.
+          import re
+          s=re.sub(r"(?s)private fun DrawScope\.drawFaceSymbol\(.*?\n}\n", "", s)
+          p.write_text(s)
+          print("Installed 10 dedicated raster action textures.")
+          PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
         run: |
