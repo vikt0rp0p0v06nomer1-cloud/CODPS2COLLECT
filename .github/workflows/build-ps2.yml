@@ -278,17 +278,17 @@ jobs:
           ss = ss.replace(old, new, 1)
           settings.write_text(ss)
 
-          # Keep both physical virtual sticks visible. The right stick is the camera stick;
-          # do not replace it with a chord/gesture or floating touch zone.
+          # Replace the failed fixed joystick with PSP Collection's dynamic-origin model:
+          # touch-down becomes the analog base; the same pointer moves continuously.
           emu = Path("app/src/main/java/com/kira3/ametrine/emulation/EmulationActivity.kt")
           e = emu.read_text()
           e = e.replace(
               "floatingSticks = settings?.controls?.stickMode == 1,",
-              "floatingSticks = false,",
+              "floatingSticks = true,",
               1,
           )
-          if "floatingSticks = false," not in e:
-              raise SystemExit("Could not lock visible left/right analog sticks")
+          if "floatingSticks = true," not in e:
+              raise SystemExit("Could not enable PSP Collection dynamic-origin analog input")
           emu.write_text(e)
 
           # PSP Collection-inspired dark metallic controls with bronze rims and red press feedback.
