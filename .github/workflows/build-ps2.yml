@@ -1029,7 +1029,7 @@ jobs:
                               modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
                               horizontalArrangement = Arrangement.spacedBy(6.dp),
                           ) {
-                              TextButton(onClick = ::openMenu) { Text("СТОП") }
+                              TextButton(onClick = ::openMenu) { Text("ПАУЗА") }
                               TextButton(onClick = { menuOpen = false; gowSettingsOpen = true }) { Text("НАСТРОЙКИ") }
                           }
                       }
@@ -1073,11 +1073,11 @@ jobs:
           private fun GodOfWarInGameMenu(onResume: () -> Unit, onSettings: () -> Unit, onExit: () -> Unit) {
               AlertDialog(
                   onDismissRequest = onResume,
-                  title = { Text("CALL OF DUTY") },
+                  title = { Text("WORLD AT WAR") },
                   text = {
                       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                           Text("ИГРА ПРИОСТАНОВЛЕНА", color = Color(0xFFD5A66B))
-                          Text("Продолжи путь Кратоса или измени параметры игры.")
+                          Text("Операция приостановлена. Продолжить бой или настроить управление.")
                       }
                   },
                   confirmButton = { TextButton(onClick = onResume) { Text("ПРОДОЛЖИТЬ") } },
@@ -1109,7 +1109,7 @@ jobs:
               var aspect by remember(settings.output.aspectRatio) { mutableStateOf(settings.output.aspectRatio) }
               AlertDialog(
                   onDismissRequest = onDismiss,
-                  title = { Text("НАСТРОЙКИ CALL OF DUTY") },
+                  title = { Text("НАСТРОЙКИ WORLD AT WAR") },
                   text = {
                       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                           Text("РАЗРЕШЕНИЕ ВЫВОДА  •  ${resolutions[resolution.toInt()]}", color = Color(0xFFD5A66B))
@@ -1888,130 +1888,84 @@ jobs:
           start = s.index("    Scaffold(\n", s.index("private fun LibraryContent("))
           end = s.index("\n}\n\n@OptIn(ExperimentalFoundationApi::class)\n@Composable\nprivate fun GameRow", start)
           replacement = """    val detectedGames = state.games.orEmpty()
-          fun isGow(game: Game): Boolean {
+          val worldAtWar = detectedGames.firstOrNull { game ->
               val name = (game.title + " " + game.fileName).lowercase()
-              return name.contains("call of duty") && !name.contains("chains of olympus") &&
-                  !name.contains("ghost of sparta") && !name.contains("collection") && !name.contains("origins")
+              name.contains("world at war") && name.contains("final fronts")
           }
-          val gow1 = detectedGames.firstOrNull { isGow(it) && !it.title.contains("II", true) && !it.title.contains("2") && !it.fileName.contains("gow2", true) }
-          val gow2 = detectedGames.firstOrNull { isGow(it) && (it.title.contains("II", true) || it.title.contains("2") || it.fileName.contains("gow2", true)) }
-          val slots = listOf(
-              Triple("CALL OF DUTY", "CALL OF DUTY (2005)  •  PLAYSTATION 2", gow1),
-              Triple("CALL OF DUTY II", "CALL OF DUTY II (2007)  •  PLAYSTATION 2", gow2),
-          )
           Scaffold(
-              containerColor = Color(0xFF080A0D),
+              containerColor = Color(0xFF070D14),
               snackbarHost = { SnackbarHost(snackbarHostState) },
           ) { innerPadding ->
               Column(
                   Modifier.fillMaxSize().padding(innerPadding)
-                      .background(Brush.verticalGradient(listOf(Color(0xFF080A0D), Color(0xFF202326), Color(0xFF0A0C0E))))
-                      .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 10.dp),
+                      .background(Brush.verticalGradient(listOf(Color(0xFF071522), Color(0xFF10283D), Color(0xFF050A10))))
+                      .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+                  horizontalAlignment = Alignment.CenterHorizontally,
               ) {
                   Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                      Text("CALL OF DUTY  /  PS2 COLLECTION", Modifier.weight(1f),
-                          color = Color(0xFFE5E8EA), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                      Text("CALL OF DUTY", Modifier.weight(1f), color = Color(0xFFBDEBFF),
+                          style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                       Text("⚙", Modifier.clickable { onOpenSettings() }.padding(horizontal = 12.dp),
-                          color = Color(0xFFD9DFE2), style = MaterialTheme.typography.headlineSmall)
-                      Text("➤", Modifier.clickable {
-                          runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://t.me/portistarihigr"))) }
-                      }.padding(horizontal = 8.dp), color = Color(0xFFD9DFE2), style = MaterialTheme.typography.headlineSmall)
+                          color = Color(0xFFBDEBFF), style = MaterialTheme.typography.headlineSmall)
                   }
-                  Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                      Text("ГЛАВНАЯ", Modifier.background(Color(0xFF33201E), RoundedCornerShape(2.dp)).padding(horizontal = 13.dp, vertical = 9.dp),
-                          color = Color(0xFFFFC2A0), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                      Text("НАСТРОЙКИ", Modifier.clickable { onOpenSettings() }.padding(horizontal = 13.dp, vertical = 9.dp),
-                          color = Color(0xFF9DA5A9), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                      Text("СООБЩЕСТВО", Modifier.clickable {
-                          runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://t.me/portistarihigr"))) }
-                      }.padding(horizontal = 13.dp, vertical = 9.dp),
-                          color = Color(0xFF9DA5A9), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                  }
-                  Text("HQ  /  THE GODS WILL FALL", color = Color(0xFFC45A50),
-                      style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                  Text("CALL OF DUTY", color = Color(0xFFF0EEEE),
-                      style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
-                  Text("PLAY THE LEGEND  /  PS2 COLLECTION", color = Color(0xFFB5BBC0),
-                      style = MaterialTheme.typography.labelSmall)
-                  Box(Modifier.padding(top = 8.dp, bottom = 12.dp).width(210.dp).height(2.dp)
-                      .background(Brush.horizontalGradient(listOf(Color(0xFFA53A32), Color(0x668E3430), Color.Transparent))))
+                  Text("WORLD AT WAR", color = Color(0xFFF1F8FC),
+                      style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black,
+                      modifier = Modifier.padding(top = 26.dp))
+                  Text("FINAL FRONTS  •  PLAYSTATION 2", color = Color(0xFF55BFFF),
+                      style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                      modifier = Modifier.padding(top = 5.dp))
+                  Box(Modifier.padding(top = 14.dp, bottom = 20.dp).width(180.dp).height(2.dp)
+                      .background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF39B8FF), Color.Transparent))))
                   if (state.bios == null) {
-                      Card(Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                          colors = CardDefaults.cardColors(containerColor = Color(0xFF342522)),
-                          shape = RoundedCornerShape(3.dp)) {
-                          Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                      Card(Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                          colors = CardDefaults.cardColors(containerColor = Color(0xFF102D49)),
+                          shape = RoundedCornerShape(8.dp)) {
+                          Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                               Column(Modifier.weight(1f)) {
-                                  Text("ТРЕБУЕТСЯ BIOS PLAYSTATION 2", color = Color(0xFFFFC2A0), fontWeight = FontWeight.Bold)
-                                  Text("Добавь BIOS один раз для запуска игр.", color = Color(0xFFD0D5D8), style = MaterialTheme.typography.bodySmall)
+                                  Text("ТРЕБУЕТСЯ BIOS PLAYSTATION 2", color = Color(0xFFBDEBFF), fontWeight = FontWeight.Bold)
+                                  Text("Добавь BIOS один раз для запуска игры.", color = Color(0xFFD0E8F5), style = MaterialTheme.typography.bodySmall)
                               }
                               Button(onClick = onOpenBios) { Text("BIOS") }
                           }
                       }
                   }
-                  Text("SELECT YOUR GAME", color = Color(0xFFC2C7C9),
-                      style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
-                      modifier = Modifier.padding(bottom = 8.dp))
-                  Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).height(300.dp),
-                      horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                      slots.forEachIndexed { index, slot ->
-                          val game = slot.third
-                          Card(Modifier.width(248.dp).height(300.dp),
-                              colors = CardDefaults.cardColors(containerColor = Color(0xFF171A1D)),
-                              shape = RoundedCornerShape(3.dp)) {
-                              Column(Modifier.fillMaxSize()) {
-                                  Box(Modifier.fillMaxWidth().weight(1f).background(
-                                      Brush.verticalGradient(if (index == 0)
-                                          listOf(Color(0xFF655044), Color(0xFF292321), Color(0xFF101214))
-                                      else listOf(Color(0xFF4B3432), Color(0xFF252124), Color(0xFF101214))
-                                  )), contentAlignment = Alignment.BottomCenter) {
-                                      Text(slot.first, Modifier.padding(12.dp), color = Color(0xFFF3EEEE),
-                                          style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black,
-                                          textAlign = TextAlign.Center)
-                                  }
-                                  Column(Modifier.fillMaxWidth().padding(10.dp)) {
-                                      Text(slot.second, color = Color(0xFFD6DADD), style = MaterialTheme.typography.labelSmall)
-                                      Text(if (game == null) "НЕ ГОТОВА • ОБРАЗ НЕ НАЙДЕН" else "ГОТОВА К ЗАПУСКУ",
-                                          color = if (game == null) Color(0xFFB4B8BA) else Color(0xFFB8C8B7),
-                                          style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 5.dp))
-                                      Button(onClick = { if (game != null) onGameClick(game) },
-                                          enabled = game != null, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                                          Text(if (game == null) "ИГРА НЕ ГОТОВА" else "ИГРАТЬ")
-                                      }
-                                  }
+                  Card(
+                      Modifier.fillMaxWidth().height(360.dp),
+                      colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1B2B)),
+                      shape = RoundedCornerShape(10.dp),
+                  ) {
+                      Column(Modifier.fillMaxSize()) {
+                          Box(Modifier.fillMaxWidth().weight(1f)
+                              .background(Brush.verticalGradient(listOf(Color(0xFF285678), Color(0xFF102D49), Color(0xFF071522)))),
+                              contentAlignment = Alignment.Center) {
+                              Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                  Text("WORLD AT WAR", color = Color(0xFFE8F7FF),
+                                      style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                                  Text("FINAL FRONTS", color = Color(0xFF73CCFF),
+                                      style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                  Text("1943  /  EUROPE & PACIFIC", color = Color(0xFFB4D8EB),
+                                      style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 10.dp))
                               }
                           }
-                      }
-                      Card(Modifier.width(248.dp).height(300.dp),
-                          colors = CardDefaults.cardColors(containerColor = Color(0xFF171A1D)),
-                          shape = RoundedCornerShape(3.dp)) {
-                          Column(Modifier.fillMaxSize()) {
-                              Box(Modifier.fillMaxWidth().weight(1f).background(
-                                  Brush.verticalGradient(listOf(Color(0xFF303438), Color(0xFF171A1D), Color(0xFF090B0D))
-                              )), contentAlignment = Alignment.Center) {
-                                  Text("CALL OF DUTY", color = Color(0xFF989EA1),
-                                      style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
-                              }
-                              Column(Modifier.fillMaxWidth().padding(10.dp)) {
-                                  Text("CALL OF DUTY", color = Color(0xFFD6DADD), style = MaterialTheme.typography.labelSmall)
-                                  Text("WORLD AT WAR  •  FINAL FRONTS", color = Color(0xFF9DA5A9),
-                                      style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 5.dp))
-                                  Button(onClick = {
-                                      val launch = context.packageManager.getLaunchIntentForPackage("com.cod.pspmobilecollection")
-                                      if (launch != null) context.startActivity(launch)
-                                      else android.widget.Toast.makeText(context, "Установите PSP Collection", android.widget.Toast.LENGTH_LONG).show()
-                                  }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                                      Text("ОТКРЫТЬ CALL OF DUTY")
-                                  }
+                          Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                              Text("CALL OF DUTY: WORLD AT WAR – FINAL FRONTS", color = Color(0xFFE0F3FF),
+                                  style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                              Text(if (worldAtWar == null) "ОБРАЗ ИГРЫ НЕ НАЙДЕН" else "ГОТОВА К ЗАПУСКУ",
+                                  color = if (worldAtWar == null) Color(0xFFFFB7A8) else Color(0xFF8FE0B2),
+                                  style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 6.dp))
+                              Button(onClick = { worldAtWar?.let(onGameClick) }, enabled = worldAtWar != null,
+                                  modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                                  Text(if (worldAtWar == null) "ИГРА НЕ ГОТОВА" else "ИГРАТЬ")
                               }
                           }
                       }
                   }
-                  OutlinedButton(onClick = onPickGameFolder, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                      Text(if (state.hasGameFolder) "ОБНОВИТЬ / ИЗМЕНИТЬ ПАПКУ ИГР" else "ВЫБРАТЬ ПАПКУ С ИГРАМИ")
+                  OutlinedButton(onClick = onPickGameFolder, modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
+                      Text(if (state.hasGameFolder) "ИЗМЕНИТЬ ПАПКУ ИГРЫ" else "ВЫБРАТЬ ПАПКУ С ИГРОЙ")
                   }
-                  Text("CALL OF DUTY PS2 COLLECTION  •  OFFLINE GAME LIBRARY",
-                      Modifier.fillMaxWidth().padding(top = 8.dp),
-                      color = Color(0xFF7F898E), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
+                  Text("PLAYSTATION 2  •  ARM64  •  OFFLINE",
+                      Modifier.fillMaxWidth().padding(top = 12.dp),
+                      color = Color(0xFF7FA7C1), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
               }
           }"""
           s = s[:start] + replacement + s[end:]
@@ -2466,6 +2420,63 @@ jobs:
           if "is Finger.OnToggleButton -> Unit" not in p or "addAll(toggledButtons)" not in p:
               raise SystemExit("L1/L3 toggle state was not connected to the pad sink")
           tracker.write_text(p)
+
+          # Restore full blue action artwork on every assigned COD button and
+          # give the controls the polished dark-glass/cyan-rim appearance.
+          p = tracker.read_text()
+          old_dispatch = "if (control.button == PadButton.L1 || control.button == PadButton.Triangle || control.button == PadButton.Circle || control.button == PadButton.Cross || control.button == PadButton.Square) {"
+          new_dispatch = "if (control.button in setOf(PadButton.L1, PadButton.L2, PadButton.R1, PadButton.R2, PadButton.L3, PadButton.R3, PadButton.Triangle, PadButton.Circle, PadButton.Cross, PadButton.Square)) {"
+          if old_dispatch in p:
+              p = p.replace(old_dispatch, new_dispatch, 1)
+          elif new_dispatch not in p:
+              raise SystemExit("Could not enable action artwork for all COD controls")
+          p = p.replace("private val Fill = Color(0xCC071A2A)", "private val Fill = Color(0xD9071B2D)")
+          p = p.replace("private val FillPressed = Color(0xE02C8CCB)", "private val FillPressed = Color(0xF044BFFF)")
+          p = p.replace("private val Outline = Color(0xFF65C8FF)", "private val Outline = Color(0xFF8AD9FF)")
+          p = p.replace("private val Label = Color(0xFFD8F3FF)", "private val Label = Color(0xFFE8F8FF)")
+          for old, new in {
+              "Color(0xFF050608)": "Color(0xFF04101B)",
+              "Color(0xFF343332)": "Color(0xFF174365)",
+              "Color(0xFF151619)": "Color(0xFF071A2A)",
+              "Color(0xFFD0A36B)": "Color(0xFF55C5FF)",
+              "Color(0xFFE24B3E)": "Color(0xFFBDEBFF)",
+              "Color(0xFF302E2C)": "Color(0xFF123550)",
+              "Color(0xFF111214)": "Color(0xFF092238)",
+              "Color(0xFF77716A)": "Color(0xFF4C91B8)",
+          }.items():
+              p = p.replace(old, new)
+          # Reduce Circle's effective hit area: edge taps become camera gestures,
+          # while a deliberate press on the center still crouches.
+          hs = p.find("    private fun hitTest(")
+          he = p.find("    private fun TouchControl.Button.contains", hs)
+          if hs < 0 or he < 0:
+              raise SystemExit("Could not locate final button hit-test")
+          hit = """    private fun hitTest(controls: List<TouchControl>, position: Offset): TouchControl? {
+              controls.firstOrNull {
+                  it is TouchControl.Stick && (position - it.center).getDistance() <= it.radius * 1.4f
+              }?.let { return it }
+              return controls.firstOrNull {
+                  when (it) {
+                      is TouchControl.Button -> if (it.button == PadButton.Circle) {
+                          (position - it.bounds.center).getDistance() <= min(it.bounds.width, it.bounds.height) * 0.30f
+                      } else it.contains(position)
+                      is TouchControl.DPad -> (position - it.center).getDistance() <= it.radius * 1.15f
+                      is TouchControl.Stick -> false
+                  }
+              }
+          }
+
+          """
+          p = p[:hs] + hit + p[he:]
+          tracker.write_text(p)
+
+          # Keep the face-button cluster inside the screen and slightly reduce
+          # the crouch button's footprint so it cannot steal camera-side taps.
+          layout = Path("app/src/main/java/com/kira3/ametrine/emulation/input/TouchPadLayout.kt")
+          q = layout.read_text()
+          q = q.replace("val r = 0.46f * u", "val r = 0.42f * u")
+          q = q.replace("at(0.94f, 0.68f)", "at(0.91f, 0.68f)")
+          layout.write_text(q)
           PY
       - name: Build optimized ARM64 APK
         working-directory: ps2-source
