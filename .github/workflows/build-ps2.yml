@@ -2602,7 +2602,7 @@ jobs:
                   PadButton.Square to R.drawable.cod_interact,
                   PadButton.Cross to R.drawable.cod_jump,
                   PadButton.Circle to R.drawable.cod_crouch,
-              ).mapValues { (_, id) -> BitmapFactory.decodeResource(context.resources, id).asImageBitmap() }
+              ).mapValues { (_, id) -> android.graphics.BitmapFactory.decodeResource(context.resources, id).asImageBitmap() }
           }
           """
           if "val actionArt = remember(context)" not in s:
@@ -2616,7 +2616,7 @@ jobs:
           pattern = re.compile(r"(?m)^([ \t]*)drawPspActionSymbol\(control\.button,\s*b\.center,.*\)$")
           new = """actionArt[control.button]?.let { art ->
               val side = (min(b.width, b.height) * 0.72f).roundToInt()
-              drawImage(art, dstOffset = IntOffset((b.center.x - side / 2f).roundToInt(), (b.center.y - side / 2f).roundToInt()), dstSize = IntSize(side, side))
+              drawImage(art, dstOffset = androidx.compose.ui.unit.IntOffset((b.center.x - side / 2f).roundToInt(), (b.center.y - side / 2f).roundToInt()), dstSize = androidx.compose.ui.unit.IntSize(side, side))
           }"""
           match = pattern.search(s)
           if not match:
