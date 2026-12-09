@@ -425,6 +425,132 @@ jobs:
               drawCircle(if (value != Offset.Zero) Color(0xFFE24B3E) else Color(0xFFD0A36B), knobRadius, knob, style = stroke)""",
               1,
           )
+          # Replace placeholder face glyphs/empty shoulder buttons with illustrated action textures.
+          p = p.replace(
+              "drawFaceSymbol(control.button, b.center, b.width * 0.22f)",
+              "drawActionTexture(control.button, b.center, min(b.width, b.height) * 0.30f)"
+          )
+          action_draw = r"""
+          private fun DrawScope.drawActionTexture(button: PadButton, c: Offset, s: Float) {
+              val ink = Color(0xFFF0E5D4)
+              val accent = Color(0xFFD0A36B)
+              val thin = s * 0.12f
+              fun line(a: Offset, b: Offset, w: Float = thin, color: Color = ink) =
+                  drawLine(color, a, b, w, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+              fun dot(p: Offset, r: Float, color: Color = ink) = drawCircle(color, r, p)
+              when (button) {
+                  PadButton.L1 -> {
+                      drawCircle(ink, s * 0.78f, c, style = Stroke(thin))
+                      drawCircle(accent, s * 0.12f, c)
+                      line(c + Offset(-s, 0f), c + Offset(-s * 0.42f, 0f), color = accent)
+                      line(c + Offset(s * 0.42f, 0f), c + Offset(s, 0f), color = accent)
+                      line(c + Offset(0f, -s), c + Offset(0f, -s * 0.42f), color = accent)
+                      line(c + Offset(0f, s * 0.42f), c + Offset(0f, s), color = accent)
+                      drawCircle(Color.Transparent, s * 0.43f, c, style = Stroke(thin * 0.65f))
+                  }
+                  PadButton.R1 -> {
+                      line(c + Offset(-s * 1.05f, -s * 0.36f), c + Offset(-s * 0.15f, -s * 0.36f), thin * 0.7f, accent)
+                      line(c + Offset(-s * 1.05f, 0f), c + Offset(-s * 0.15f, 0f), thin * 0.7f, accent)
+                      line(c + Offset(-s * 1.05f, s * 0.36f), c + Offset(-s * 0.15f, s * 0.36f), thin * 0.7f, accent)
+                      val bullet = Path().apply {
+                          moveTo(c.x - s * 0.22f, c.y - s * 0.28f)
+                          lineTo(c.x + s * 0.62f, c.y - s * 0.28f)
+                          quadraticTo(c.x + s * 1.05f, c.y, c.x + s * 0.62f, c.y + s * 0.28f)
+                          lineTo(c.x - s * 0.22f, c.y + s * 0.28f)
+                          close()
+                      }
+                      drawPath(bullet, ink)
+                      line(c + Offset(-s * 0.1f, -s * 0.2f), c + Offset(-s * 0.1f, s * 0.2f), thin * 0.65f, accent)
+                  }
+                  PadButton.L2, PadButton.R2 -> {
+                      // Grenade body, neck and pin; smoke plume for L2, frag grooves for R2.
+                      drawRoundRect(ink, c + Offset(-s * 0.48f, -s * 0.30f), Size(s * 0.96f, s * 0.92f), CornerRadius(s * 0.22f))
+                      drawRoundRect(accent, c + Offset(-s * 0.28f, -s * 0.58f), Size(s * 0.56f, s * 0.28f), CornerRadius(s * 0.07f))
+                      line(c + Offset(s * 0.05f, -s * 0.55f), c + Offset(s * 0.55f, -s * 0.86f), thin, accent)
+                      if (button == PadButton.L2) {
+                          for (k in 0..2) {
+                              val x = c.x - s * 0.35f + k * s * 0.35f
+                              drawCircle(ink, s * 0.16f, Offset(x, c.y - s * 0.82f - (k % 2) * s * 0.12f), style = Stroke(thin * 0.75f))
+                          }
+                      } else {
+                          for (k in -1..1) line(c + Offset(k * s * 0.23f, -s * 0.18f), c + Offset(k * s * 0.23f, s * 0.45f), thin * 0.7f, accent)
+                      }
+                  }
+                  PadButton.R3 -> {
+                      line(c + Offset(-s * 0.88f, s * 0.68f), c + Offset(s * 0.62f, -s * 0.68f), thin * 1.5f, ink)
+                      line(c + Offset(s * 0.62f, -s * 0.68f), c + Offset(s * 0.98f, -s * 0.82f), thin * 1.5f, accent)
+                      line(c + Offset(-s * 0.5f, s * 0.32f), c + Offset(-s * 0.18f, s * 0.68f), thin * 2f, accent)
+                      line(c + Offset(-s * 0.18f, s * 0.68f), c + Offset(s * 0.04f, s * 0.43f), thin * 2f, accent)
+                  }
+                  PadButton.L3 -> {
+                      dot(c + Offset(-s * 0.18f, -s * 0.58f), s * 0.17f)
+                      line(c + Offset(-s * 0.18f, -s * 0.35f), c + Offset(s * 0.18f, s * 0.12f), thin * 1.5f)
+                      line(c + Offset(s * 0.18f, s * 0.12f), c + Offset(s * 0.62f, s * 0.43f), thin * 1.5f)
+                      line(c + Offset(-s * 0.02f, -s * 0.05f), c + Offset(-s * 0.48f, s * 0.38f), thin * 1.5f)
+                      line(c + Offset(-s * 0.48f, s * 0.38f), c + Offset(-s * 0.9f, s * 0.24f), thin * 1.5f)
+                      line(c + Offset(s * 0.08f, s * 0.1f), c + Offset(-s * 0.28f, s * 0.76f), thin * 1.5f)
+                      line(c + Offset(s * 0.08f, s * 0.1f), c + Offset(s * 0.66f, s * 0.78f), thin * 1.5f)
+                  }
+                  PadButton.Square -> {
+                      val palm = Path().apply {
+                          moveTo(c.x - s * 0.58f, c.y + s * 0.55f)
+                          lineTo(c.x - s * 0.62f, c.y - s * 0.12f)
+                          quadraticTo(c.x - s * 0.6f, c.y - s * 0.38f, c.x - s * 0.4f, c.y - s * 0.2f)
+                          lineTo(c.x - s * 0.34f, c.y - s * 0.82f)
+                          quadraticTo(c.x - s * 0.28f, c.y - s, c.x - s * 0.12f, c.y - s * 0.78f)
+                          lineTo(c.x - s * 0.06f, c.y - s * 0.3f)
+                          lineTo(c.x + s * 0.02f, c.y - s * 0.88f)
+                          quadraticTo(c.x + s * 0.2f, c.y - s, c.x + s * 0.24f, c.y - s * 0.72f)
+                          lineTo(c.x + s * 0.3f, c.y - s * 0.24f)
+                          lineTo(c.x + s * 0.45f, c.y - s * 0.58f)
+                          quadraticTo(c.x + s * 0.65f, c.y - s * 0.7f, c.x + s * 0.65f, c.y - s * 0.42f)
+                          lineTo(c.x + s * 0.52f, c.y + s * 0.42f)
+                          quadraticTo(c.x + s * 0.1f, c.y + s * 0.9f, c.x - s * 0.35f, c.y + s * 0.68f)
+                          close()
+                      }
+                      drawPath(palm, ink)
+                      line(c + Offset(-s * 0.3f, s * 0.2f), c + Offset(s * 0.35f, s * 0.2f), thin * 0.55f, accent)
+                  }
+                  PadButton.Triangle -> {
+                      // Two recognizable long guns with a downward weapon-cycle arrow.
+                      for (yy in listOf(-0.48f, 0.25f)) {
+                          line(c + Offset(-s * 0.86f, s * yy), c + Offset(s * 0.66f, s * yy), thin * 1.5f)
+                          line(c + Offset(-s * 0.35f, s * (yy - 0.13f)), c + Offset(-s * 0.35f, s * (yy + 0.13f)), thin, accent)
+                          line(c + Offset(s * 0.45f, s * (yy - 0.12f)), c + Offset(s * 0.45f, s * (yy + 0.12f)), thin, accent)
+                          line(c + Offset(-s * 0.62f, s * (yy + 0.02f)), c + Offset(-s * 0.82f, s * (yy + 0.02f)), thin * 2f)
+                      }
+                      line(c + Offset(s * 0.78f, -s * 0.05f), c + Offset(s * 0.78f, s * 0.62f), thin, accent)
+                      line(c + Offset(s * 0.55f, s * 0.39f), c + Offset(s * 0.78f, s * 0.64f), thin, accent)
+                      line(c + Offset(s * 1.01f, s * 0.39f), c + Offset(s * 0.78f, s * 0.64f), thin, accent)
+                  }
+                  PadButton.Cross -> {
+                      // Jumping soldier silhouette.
+                      dot(c + Offset(0f, -s * 0.72f), s * 0.17f)
+                      line(c + Offset(0f, -s * 0.48f), c + Offset(-s * 0.08f, s * 0.1f), thin * 1.8f)
+                      line(c + Offset(-s * 0.02f, -s * 0.28f), c + Offset(-s * 0.65f, -s * 0.55f), thin * 1.5f)
+                      line(c + Offset(-s * 0.02f, -s * 0.28f), c + Offset(s * 0.62f, -s * 0.78f), thin * 1.5f)
+                      line(c + Offset(-s * 0.08f, s * 0.1f), c + Offset(-s * 0.7f, s * 0.65f), thin * 1.8f)
+                      line(c + Offset(-s * 0.08f, s * 0.1f), c + Offset(s * 0.72f, s * 0.45f), thin * 1.8f)
+                  }
+                  PadButton.Circle -> {
+                      // Crouching soldier silhouette.
+                      dot(c + Offset(-s * 0.32f, -s * 0.58f), s * 0.16f)
+                      line(c + Offset(-s * 0.25f, -s * 0.38f), c + Offset(s * 0.25f, s * 0.02f), thin * 1.8f)
+                      line(c + Offset(-s * 0.08f, -s * 0.2f), c + Offset(-s * 0.75f, -s * 0.35f), thin * 1.4f)
+                      line(c + Offset(s * 0.25f, s * 0.02f), c + Offset(s * 0.72f, s * 0.02f), thin * 1.8f)
+                      line(c + Offset(s * 0.25f, s * 0.02f), c + Offset(s * 0.02f, s * 0.62f), thin * 1.8f)
+                      line(c + Offset(s * 0.02f, s * 0.62f), c + Offset(-s * 0.58f, s * 0.62f), thin * 1.8f)
+                  }
+                  else -> drawFaceSymbol(button, c, s)
+              }
+          }
+          """
+          if "private fun DrawScope.drawActionTexture(" not in p:
+              p = p.replace("@Preview(widthDp = 800", action_draw + "\n\n@Preview(widthDp = 800", 1)
+          if "drawActionTexture(control.button" not in p:
+              raise SystemExit("Could not insert action texture renderer")
+          pad.write_text(p)
+
           pad.write_text(p)
 
           # Full-bleed display: stretch the PS2 output to the entire landscape viewport,
