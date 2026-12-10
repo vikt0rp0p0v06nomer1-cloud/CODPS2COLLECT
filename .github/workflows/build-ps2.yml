@@ -287,7 +287,7 @@ jobs:
 
           # Upgrade existing installs once: preserve controls/audio choices while
           # applying the low-overhead renderer profile to existing installations.
-          load_pattern = r"(?s)suspend fun loadGlobal\(\): EmulatorSettings = withContext\(Dispatchers\.IO\) \{.*?\n\s*\}"
+          load_pattern = r"(?ms)^    suspend fun loadGlobal\(\): EmulatorSettings = withContext\(Dispatchers\.IO\) \{\n.*?^    \}"
           load_match = re.search(load_pattern, ss)
           if not load_match:
               raise SystemExit("Could not locate loadGlobal for one-time performance migration")
