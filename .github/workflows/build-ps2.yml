@@ -545,11 +545,7 @@ jobs:
                   "                !change.pressed -> {\n                    if (fingers.remove(id) != null) change.consume()\n                }",
                   """                !change.pressed -> {
                     val ended = fingers.remove(id)
-                    if (ended is Finger.RightZone && !ended.moved) {
-                        sink.onButton(PadButton.Circle, true)
-                        sink.onButton(PadButton.Circle, false)
-                        onPress()
-                    }
+                    // A tap in the camera zone is intentionally ignored; only a drag moves the camera.
                     if (ended != null) change.consume()
                 }""",
                   1,
@@ -956,7 +952,7 @@ jobs:
           p, count = re.subn(
               r"(?m)^([ ]*)is Finger\.OnStick, is Finger\.OnFloatingStick, is Finger\.RightZone -> Unit$",
               lambda m: m.group(1) + "is Finger.OnStick, is Finger.OnFloatingStick -> Unit\n" +
-                        m.group(1) + "is Finger.RightZone -> if (!finger.moved) add(PadButton.Circle)",
+                        m.group(1) + "is Finger.RightZone -> Unit",
               p,
               count=1,
           )
