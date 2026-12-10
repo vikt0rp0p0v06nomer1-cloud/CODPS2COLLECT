@@ -287,9 +287,10 @@ jobs:
 
           # Upgrade existing installs once: preserve controls/audio choices while
           # applying the low-overhead renderer profile to existing installations.
-          old_load = """suspend fun loadGlobal(): EmulatorSettings = withContext(Dispatchers.IO) {
-                  SettingsJson.decode(read(globalFile()))
-              }"""
+          load_pattern = r"(?s)suspend fun loadGlobal\(\): EmulatorSettings = withContext\(Dispatchers\.IO\) \{.*?\n\s*\}"
+          load_match = re.search(load_pattern, ss)
+          if not load_match:
+              raise SystemExit("Could not locate loadGlobal for one-time performance migration")
           new_load = """suspend fun loadGlobal(): EmulatorSettings = withContext(Dispatchers.IO) {
                   val marker = File(root, "cod-performance-v2.applied")
                   val current = SettingsJson.decode(read(globalFile()))
@@ -337,9 +338,7 @@ jobs:
                       optimized
                   }
               }"""
-          if old_load not in ss:
-              raise SystemExit("Could not locate loadGlobal for one-time performance migration")
-          ss = ss.replace(old_load, new_load, 1)
+          ss = ss[:load_match.start()] + new_load + ss[load_match.end():]
           settings.write_text(ss)
 
           # Replace the failed fixed joystick with PSP Collection's dynamic-origin model:
