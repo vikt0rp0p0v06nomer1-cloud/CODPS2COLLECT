@@ -285,14 +285,13 @@ jobs:
               raise SystemExit("Could not locate SettingsRepository global defaults")
           ss = ss.replace(old, new, 1)
 
-          # Upgrade existing installs once: retain controls/audio choices, but apply
-          # the low-overhead PS2 rendering preset to users who already have settings.
-          migration = """
-          old_load = \"\"\"suspend fun loadGlobal(): EmulatorSettings = withContext(Dispatchers.IO) {
+          # Upgrade existing installs once: preserve controls/audio choices while
+          # applying the low-overhead renderer profile to existing installations.
+          old_load = """suspend fun loadGlobal(): EmulatorSettings = withContext(Dispatchers.IO) {
                   SettingsJson.decode(read(globalFile()))
-              }\"\"\"
-          new_load = \"\"\"suspend fun loadGlobal(): EmulatorSettings = withContext(Dispatchers.IO) {
-                  val marker = File(root, \"cod-performance-v2.applied\")
+              }"""
+          new_load = """suspend fun loadGlobal(): EmulatorSettings = withContext(Dispatchers.IO) {
+                  val marker = File(root, "cod-performance-v2.applied")
                   val current = SettingsJson.decode(read(globalFile()))
                   if (marker.isFile) {
                       current
@@ -315,7 +314,7 @@ jobs:
                               hwAa1 = false,
                           ),
                           output = current.output.copy(
-                              renderer = \"auto\",
+                              renderer = "auto",
                               upscaleFloat = 1.0f,
                               hwScaler = 0,
                               affinityMode = 7,
@@ -334,12 +333,12 @@ jobs:
                       )
                       write(globalFile(), SettingsJson.format(SettingsJson.encode(optimized)))
                       marker.parentFile?.mkdirs()
-                      marker.writeText(\"v2\")
+                      marker.writeText("v2")
                       optimized
                   }
-              }\"\"\"
+              }"""
           if old_load not in ss:
-              raise SystemExit(\"Could not locate loadGlobal for one-time performance migration\")
+              raise SystemExit("Could not locate loadGlobal for one-time performance migration")
           ss = ss.replace(old_load, new_load, 1)
           settings.write_text(ss)
 
