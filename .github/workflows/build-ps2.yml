@@ -291,7 +291,7 @@ jobs:
           load_match = re.search(load_pattern, ss)
           if not load_match:
               raise SystemExit("Could not locate loadGlobal for one-time performance migration")
-          new_load = """suspend fun loadGlobal(): EmulatorSettings = withContext(Dispatchers.IO) {
+          new_load = "    " + """suspend fun loadGlobal(): EmulatorSettings = withContext(Dispatchers.IO) {
                   val marker = File(root, "cod-performance-v2.applied")
                   val current = SettingsJson.decode(read(globalFile()))
                   if (marker.isFile) {
