@@ -2592,7 +2592,7 @@ jobs:
           insert_at = package_match.end()
           missing = [item for item in imports if item not in s]
           if missing:
-              s = s[:insert_at] + "\\n" + "\\n".join(missing) + s[insert_at:]
+              s = s[:insert_at] + "\n" + "\n".join(missing) + s[insert_at:]
           anchor="    val view = LocalView.current"
           if anchor not in s: raise SystemExit("TouchPad composable context anchor missing")
           map_code="""    val context = LocalContext.current
