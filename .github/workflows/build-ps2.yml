@@ -2585,14 +2585,14 @@ jobs:
               "import androidx.compose.ui.unit.IntSize",
           ]
           # Insert imports as a single block directly after the package declaration.
-          package_line = "package com.kira3.ametrine.emulation.input"
-          if package_line not in s:
-              raise SystemExit("TouchPad package declaration missing")
-          header, body = s.split("\n", 1)
-          for item in imports:
-              if item not in header + "\n" + body:
-                  header += "\n" + item
-          s = header + "\n" + body
+          import re
+          package_match = re.search(r"(?m)^package\\s+[\\w.]+\\s*$", s)
+          if not package_match:
+              raise SystemExit("TouchPad package declaration missing; found: " + repr(s[:240]))
+          insert_at = package_match.end()
+          missing = [item for item in imports if item not in s]
+          if missing:
+              s = s[:insert_at] + "\\n" + "\\n".join(missing) + s[insert_at:]
           anchor="    val view = LocalView.current"
           if anchor not in s: raise SystemExit("TouchPad composable context anchor missing")
           map_code="""    val context = LocalContext.current
