@@ -2586,7 +2586,7 @@ jobs:
           ]
           # Insert imports as a single block directly after the package declaration.
           import re
-          package_match = re.search(r"(?m)^package\\s+[\\w.]+\\s*$", s)
+          package_match = re.search(r"(?m)^package\s+[\w.]+\s*$", s)
           if not package_match:
               raise SystemExit("TouchPad package declaration missing; found: " + repr(s[:240]))
           insert_at = package_match.end()
